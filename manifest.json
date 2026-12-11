@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "星驰API 自动签到助手",
-  "version": "1.0.0",
-  "description": "浏览器启动时自动完成星驰API (https://xingchiapi.com/dashboard) 每日签到，支持后台静默签到、令牌自动同步与桌面通知。",
+  "name": "API 自动签到助手",
+  "version": "1.1.0",
+  "description": "在浏览器启动时自动完成星驰API和 Chatflows AI 的每日签到，支持定时补签和桌面通知。",
   "icons": {
     "16": "icons/icon16.png",
     "32": "icons/icon32.png",
@@ -11,7 +11,7 @@
   },
   "action": {
     "default_popup": "popup/popup.html",
-    "default_title": "星驰API 自动签到助手",
+    "default_title": "API 自动签到助手",
     "default_icon": {
       "16": "icons/icon16.png",
       "32": "icons/icon32.png",
@@ -25,7 +25,8 @@
     "notifications"
   ],
   "host_permissions": [
-    "https://xingchiapi.com/*"
+    "https://xingchiapi.com/*",
+    "https://ai.chatflowsai.com/*"
   ],
   "background": {
     "service_worker": "background.js"
@@ -33,7 +34,8 @@
   "content_scripts": [
     {
       "matches": [
-        "https://xingchiapi.com/*"
+        "https://xingchiapi.com/*",
+        "https://ai.chatflowsai.com/*"
       ],
       "js": [
         "content.js"

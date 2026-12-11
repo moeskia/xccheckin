@@ -1,31 +1,100 @@
-// popup.js - 弹出面板逻辑控制
+// popup.js - 双站点总览与设置视图控制
 
 document.addEventListener('DOMContentLoaded', () => {
-  const userAvatar = document.getElementById('userAvatar');
-  const userName = document.getElementById('userName');
-  const userSub = document.getElementById('userSub');
-  const refreshBtn = document.getElementById('refreshBtn');
-  const noAuthAlert = document.getElementById('noAuthAlert');
-  const goToLoginBtn = document.getElementById('goToLoginBtn');
+  const SITES = {
+    xingchi: {
+      key: 'xingchi',
+      name: '星驰API',
+      period: '今日',
+      defaultAvatar: '星',
+      openLabel: '前往控制台',
+      url: 'https://xingchiapi.com/dashboard'
+    },
+    chatflows: {
+      key: 'chatflows',
+      name: 'Chatflows AI',
+      period: '本轮',
+      defaultAvatar: 'C',
+      openLabel: '打开签到页',
+      url: 'https://ai.chatflowsai.com/checkin/'
+    }
+  };
+  const SITE_KEYS = Object.keys(SITES);
 
-  const checkinPill = document.getElementById('checkinPill');
-  const checkinDesc = document.getElementById('checkinDesc');
-  const statTotalCount = document.getElementById('statTotalCount');
-  const statDailyAmount = document.getElementById('statDailyAmount');
-  const statTotalAmount = document.getElementById('statTotalAmount');
+  const mainView = document.getElementById('mainView');
+  const settingsView = document.getElementById('settingsView');
+  const openSettingsBtn = document.getElementById('openSettingsBtn');
+  const closeSettingsBtn = document.getElementById('closeSettingsBtn');
+  const refreshAllBtn = document.getElementById('refreshAllBtn');
 
-  const manualCheckinBtn = document.getElementById('manualCheckinBtn');
-  const btnSpinner = document.getElementById('btnSpinner');
-  const openDashboardBtn = document.getElementById('openDashboardBtn');
+  const summaryDot = document.getElementById('summaryDot');
+  const summaryTitle = document.getElementById('summaryTitle');
+  const summarySub = document.getElementById('summarySub');
+  const checkinAllBtn = document.getElementById('checkinAllBtn');
+  const checkinAllBtnText = checkinAllBtn.querySelector('.btn-text');
+  const checkinAllSpinner = document.getElementById('checkinAllSpinner');
+  const lastCheckText = document.getElementById('lastCheckText');
 
   const autoStartupToggle = document.getElementById('autoStartupToggle');
   const notificationToggle = document.getElementById('notificationToggle');
   const dailyAlarmToggle = document.getElementById('dailyAlarmToggle');
-  const lastTimeText = document.getElementById('lastTimeText');
+
+  const version = chrome.runtime.getManifest().version;
+  document.getElementById('versionBadge').textContent = `v${version}`;
+  document.getElementById('settingsVersionText').textContent = `v${version}`;
+
+  const siteElements = Object.fromEntries(
+    SITE_KEYS.map((key) => {
+      const checkinBtn = document.getElementById(`${key}CheckinBtn`);
+      return [
+        key,
+        {
+          avatar: document.getElementById(`${key}Avatar`),
+          account: document.getElementById(`${key}Account`),
+          pill: document.getElementById(`${key}Pill`),
+          desc: document.getElementById(`${key}Desc`),
+          authBanner: document.getElementById(`${key}AuthBanner`),
+          checkinBtn,
+          checkinBtnText: checkinBtn.querySelector('.btn-text'),
+          spinner: document.getElementById(`${key}Spinner`),
+          openBtn: document.getElementById(`${key}OpenBtn`)
+        }
+      ];
+    })
+  );
+
+  const xingchiStatsEls = {
+    totalCount: document.getElementById('xingchiTotalCount'),
+    dailyAmount: document.getElementById('xingchiDailyAmount'),
+    totalAmount: document.getElementById('xingchiTotalAmount')
+  };
+
+  const chatflowsStatsEls = {
+    balance: document.getElementById('chatflowsBalance'),
+    nextReset: document.getElementById('chatflowsNextReset')
+  };
+
+  const siteStates = {};
+  const siteRequestTokens = { xingchi: 0, chatflows: 0 };
+  const pendingCheckins = new Set();
+  let isCheckingAll = false;
+
+  function sendMessage(message) {
+    return new Promise((resolve) => {
+      chrome.runtime.sendMessage(message, (response) => {
+        if (chrome.runtime.lastError) {
+          resolve(null);
+          return;
+        }
+        resolve(response || null);
+      });
+    });
+  }
 
   function formatTime(timestamp) {
-    if (!timestamp) return '-';
+    if (!timestamp) return null;
     const date = new Date(timestamp);
+    if (Number.isNaN(date.getTime())) return null;
     const m = String(date.getMonth() + 1).padStart(2, '0');
     const d = String(date.getDate()).padStart(2, '0');
     const hh = String(date.getHours()).padStart(2, '0');
@@ -35,146 +104,329 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function formatAmount(num) {
     if (num === null || num === undefined) return '-';
-    return Number(num).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 });
-  }
-
-  function renderUI(data) {
-    const { config, authData, checkinDetail, todayDate } = data;
-
-    if (authData && authData.authToken) {
-      noAuthAlert.classList.add('hidden');
-      const user = authData.user || {};
-      const name = user.display_name || user.username || user.email || '星驰API 用户';
-      userName.textContent = name;
-      userAvatar.textContent = (name[0] || 'U').toUpperCase();
-
-      if (user.email && user.email !== name) {
-        userSub.textContent = user.email;
-      } else if (user.role) {
-        userSub.textContent = `角色: ${user.role}`;
-      } else {
-        userSub.textContent = '已绑定登录凭据';
-      }
-    } else {
-      userName.textContent = '未登录';
-      userSub.textContent = '请登录以开启自动签到';
-      userAvatar.textContent = '?';
-      noAuthAlert.classList.remove('hidden');
-    }
-
-    checkinPill.className = 'status-pill';
-    const isToday = config.lastCheckinDate === todayDate;
-    const isTodayChecked = isToday && (config.lastCheckinStatus === 'success' || config.lastCheckinStatus === 'already');
-    const serverClaimedToday = checkinDetail && checkinDetail.claimed_today === true;
-    const disabled = checkinDetail ? checkinDetail.enabled === false : (isToday && config.lastCheckinStatus === 'disabled');
-
-    if (disabled) {
-      checkinPill.classList.add('status-warning');
-      checkinPill.textContent = '签到未开启';
-      checkinDesc.textContent = '星驰API系统当前未开启每日签到功能';
-      manualCheckinBtn.querySelector('.btn-text').textContent = '立即签到';
-    } else if (serverClaimedToday || isTodayChecked) {
-      checkinPill.classList.add('status-success');
-      checkinPill.textContent = '今日已签到';
-      // lastCheckinMsg 可能是旧的错误信息（如用户在网页上手动签到），只在本地也记录为今日已签时使用
-      checkinDesc.textContent = isTodayChecked ? config.lastCheckinMsg : '今天已成功完成签到，明天继续来领吧！';
-      manualCheckinBtn.querySelector('.btn-text').textContent = '今日已签到';
-    } else if (config.lastCheckinStatus === 'no_token') {
-      checkinPill.classList.add('status-warning');
-      checkinPill.textContent = '凭据未就绪';
-      checkinDesc.textContent = '尚未登录或登录已失效，请登录控制台后刷新';
-      manualCheckinBtn.querySelector('.btn-text').textContent = '立即签到';
-    } else if (config.lastCheckinStatus === 'error') {
-      checkinPill.classList.add('status-danger');
-      checkinPill.textContent = '签到失败';
-      checkinDesc.textContent = config.lastCheckinMsg || '签到请求遇到错误，点击重试';
-      manualCheckinBtn.querySelector('.btn-text').textContent = '重试签到';
-    } else {
-      checkinPill.classList.add('status-warning');
-      checkinPill.textContent = '今日待签到';
-      checkinDesc.textContent = '今天还没签到，可点击下方按钮立即领取';
-      manualCheckinBtn.querySelector('.btn-text').textContent = '立即签到';
-    }
-
-    if (checkinDetail) {
-      statTotalCount.textContent = `${checkinDetail.total_count ?? 0} 次`;
-      statDailyAmount.textContent = formatAmount(checkinDetail.amount);
-      statTotalAmount.textContent = formatAmount(checkinDetail.total_amount);
-    } else {
-      statTotalCount.textContent = '-';
-      statDailyAmount.textContent = '-';
-      statTotalAmount.textContent = '-';
-    }
-
-    autoStartupToggle.checked = !!config.autoCheckinOnStartup;
-    notificationToggle.checked = !!config.enableNotification;
-    dailyAlarmToggle.checked = !!config.dailyAlarmEnabled;
-
-    if (config.lastCheckinTime) {
-      lastTimeText.textContent = `上次检查: ${formatTime(config.lastCheckinTime)}`;
-    } else {
-      lastTimeText.textContent = '尚未执行检查';
-    }
-  }
-
-  function loadData() {
-    chrome.runtime.sendMessage({ type: 'GET_STATUS_INFO' }, (response) => {
-      if (chrome.runtime.lastError || !response) {
-        checkinDesc.textContent = '后台服务尚未就绪，请刷新重试';
-        return;
-      }
-      renderUI(response);
+    return Number(num).toLocaleString(undefined, {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 2
     });
   }
 
-  manualCheckinBtn.addEventListener('click', () => {
-    manualCheckinBtn.disabled = true;
-    btnSpinner.classList.remove('hidden');
-    manualCheckinBtn.querySelector('.btn-text').textContent = '正在签到...';
+  function formatBeijingTime(value) {
+    const reset = new Date(value ?? NaN);
+    if (Number.isNaN(reset.getTime())) return '-';
+    return reset.toLocaleString('zh-CN', {
+      timeZone: 'Asia/Shanghai',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23'
+    });
+  }
 
-    chrome.runtime.sendMessage({ type: 'TRIGGER_CHECKIN' }, (res) => {
-      manualCheckinBtn.disabled = false;
-      btnSpinner.classList.add('hidden');
-      loadData();
+  function deriveSiteStatus(siteKey, data) {
+    if (!data?.config) {
+      return { loaded: false, failed: true };
+    }
+    const { config, hasAuth, user, checkinDetail, todayDate } = data;
+    const isChatflows = siteKey === 'chatflows';
+    const isCurrent = config.lastCheckinDate === todayDate;
+    const isRecorded = isCurrent && (config.lastCheckinStatus === 'success' || config.lastCheckinStatus === 'already');
+    const checked = isChatflows
+      ? (checkinDetail ? checkinDetail.can_checkin === false : isRecorded)
+      : isRecorded || checkinDetail?.claimed_today === true;
+    const disabled = checkinDetail
+      ? checkinDetail.enabled === false
+      : isCurrent && config.lastCheckinStatus === 'disabled';
+    const hasError = hasAuth && !disabled && !checked && config.lastCheckinStatus === 'error';
+    const checkable = Boolean(hasAuth && !disabled && !checked);
+
+    return {
+      loaded: true,
+      failed: false,
+      config,
+      hasAuth: Boolean(hasAuth),
+      user: user || {},
+      checkinDetail,
+      isRecorded,
+      checked,
+      disabled,
+      hasError,
+      checkable
+    };
+  }
+
+  function renderSiteCard(siteKey) {
+    const site = SITES[siteKey];
+    const els = siteElements[siteKey];
+    const state = siteStates[siteKey];
+    const checkingIn = pendingCheckins.has(siteKey);
+
+    if (!state) {
+      els.pill.className = 'status-pill status-loading';
+      els.pill.textContent = '检测中';
+      els.desc.textContent = '正在获取签到信息...';
+      els.checkinBtn.disabled = true;
+      return;
+    }
+
+    if (state.failed) {
+      els.avatar.textContent = site.defaultAvatar;
+      els.account.textContent = '后台服务未响应';
+      els.pill.className = 'status-pill status-danger';
+      els.pill.textContent = '状态不可用';
+      els.desc.textContent = '后台服务尚未就绪，请点击右上角刷新重试';
+      els.authBanner.classList.add('hidden');
+      els.checkinBtn.disabled = true;
+      els.checkinBtn.className = 'btn btn-primary btn-sm';
+      els.checkinBtnText.textContent = '立即签到';
+      els.spinner.classList.add('hidden');
+      els.openBtn.textContent = site.openLabel;
+      return;
+    }
+
+    const { config, hasAuth, user, checkinDetail, isRecorded, checked, disabled, hasError } = state;
+
+    if (hasAuth) {
+      const name = user.display_name || user.username || user.email || `${site.name} 用户`;
+      const extra = user.email && user.email !== name
+        ? ` · ${user.email}`
+        : user.role
+          ? ` · 角色 ${user.role}`
+          : '';
+      els.avatar.textContent = (name[0] || site.defaultAvatar).toUpperCase();
+      els.account.textContent = `${name}${extra}`;
+      els.authBanner.classList.add('hidden');
+      els.openBtn.textContent = site.openLabel;
+    } else {
+      els.avatar.textContent = '?';
+      els.account.textContent = '未登录 · 请同步站点凭据';
+      els.authBanner.classList.remove('hidden');
+      els.openBtn.textContent = '前往登录';
+    }
+
+    els.pill.className = 'status-pill';
+    let btnClass = 'btn btn-sm btn-primary';
+    let btnLabel = '立即签到';
+
+    if (!hasAuth) {
+      els.pill.classList.add('status-warning');
+      els.pill.textContent = '凭据未就绪';
+      els.desc.textContent = '登录该站点后将自动同步并执行签到';
+    } else if (disabled) {
+      els.pill.classList.add('status-warning');
+      els.pill.textContent = '签到未开启';
+      els.desc.textContent = `${site.name} 当前未开启每日签到功能`;
+    } else if (checked) {
+      els.pill.classList.add('status-success');
+      els.pill.textContent = `${site.period}已签到`;
+      els.desc.textContent = isRecorded ? config.lastCheckinMsg : `${site.period}签到已完成`;
+      btnClass = 'btn btn-sm btn-done';
+      btnLabel = `${site.period}已签到`;
+    } else if (!checkinDetail && config.lastCheckinStatus === 'no_token') {
+      els.pill.classList.add('status-warning');
+      els.pill.textContent = '凭据未就绪';
+      els.desc.textContent = config.lastCheckinMsg || '请重新登录以刷新凭据';
+    } else if (hasError) {
+      els.pill.classList.add('status-danger');
+      els.pill.textContent = '签到失败';
+      els.desc.textContent = config.lastCheckinMsg || '签到请求遇到错误，请点击重试';
+      btnLabel = '重试签到';
+    } else {
+      els.pill.classList.add('status-warning');
+      els.pill.textContent = `${site.period}待签到`;
+      els.desc.textContent = '点击立即签到领取当前周期奖励';
+    }
+
+    if (siteKey === 'xingchi') {
+      xingchiStatsEls.totalCount.textContent = checkinDetail?.total_count == null ? '-' : `${checkinDetail.total_count} 次`;
+      xingchiStatsEls.dailyAmount.textContent = formatAmount(checkinDetail?.amount);
+      xingchiStatsEls.totalAmount.textContent = formatAmount(checkinDetail?.total_amount);
+    } else {
+      chatflowsStatsEls.balance.textContent = formatAmount(checkinDetail?.balance);
+      chatflowsStatsEls.nextReset.textContent = formatBeijingTime(checkinDetail?.next_reset_at);
+    }
+
+    els.checkinBtn.className = btnClass;
+    els.checkinBtn.disabled = checkingIn || !hasAuth || disabled;
+    els.spinner.classList.toggle('hidden', !checkingIn);
+    els.checkinBtnText.textContent = checkingIn ? '正在签到...' : btnLabel;
+  }
+
+  function renderSummaryAndFooter() {
+    const loadedStates = SITE_KEYS.map((key) => siteStates[key]).filter(Boolean);
+    if (loadedStates.length < SITE_KEYS.length) {
+      summaryDot.className = 'summary-dot';
+      summaryTitle.textContent = '正在检测站点状态...';
+      summarySub.textContent = '同步双站凭据与当前周期进度';
+      checkinAllBtn.disabled = true;
+      checkinAllBtn.className = 'btn btn-primary btn-compact';
+      checkinAllBtnText.textContent = '一键全部签到';
+      checkinAllSpinner.classList.add('hidden');
+      return;
+    }
+
+    const total = SITE_KEYS.length;
+    const validStates = loadedStates.filter((s) => !s.failed);
+    const checkedCount = validStates.filter((s) => s.checked).length;
+    const checkableKeys = SITE_KEYS.filter((key) => siteStates[key]?.checkable);
+    const unauthCount = validStates.filter((s) => !s.hasAuth).length;
+    const errorCount = validStates.filter((s) => s.hasError).length;
+    const failedCount = loadedStates.filter((s) => s.failed).length;
+
+    summaryDot.className = 'summary-dot';
+    checkinAllSpinner.classList.toggle('hidden', !isCheckingAll);
+
+    if (isCheckingAll) {
+      summaryDot.classList.add('is-pending');
+      summaryTitle.textContent = '正在执行批量签到...';
+      summarySub.textContent = `正在处理 ${pendingCheckins.size} 个待签站点`;
+      checkinAllBtn.className = 'btn btn-primary btn-compact';
+      checkinAllBtn.disabled = true;
+      checkinAllBtnText.textContent = '签到中...';
+    } else if (failedCount === total) {
+      summaryDot.classList.add('is-error');
+      summaryTitle.textContent = '后台服务暂不可用';
+      summarySub.textContent = '请点击右上角刷新重试';
+      checkinAllBtn.className = 'btn btn-done btn-compact';
+      checkinAllBtn.disabled = true;
+      checkinAllBtnText.textContent = '无法签到';
+    } else if (checkedCount === total) {
+      summaryDot.classList.add('is-done');
+      summaryTitle.textContent = `今日已完成 ${checkedCount}/${total}`;
+      summarySub.textContent = '星驰API 与 Chatflows AI 均已完成签到';
+      checkinAllBtn.className = 'btn btn-done btn-compact';
+      checkinAllBtn.disabled = true;
+      checkinAllBtnText.textContent = '已全部完成';
+    } else if (checkableKeys.length > 0) {
+      summaryDot.classList.add(errorCount > 0 ? 'is-error' : 'is-pending');
+      summaryTitle.textContent = `今日已完成 ${checkedCount}/${total}`;
+      const hints = [`${checkableKeys.length} 个站点可签到`];
+      if (unauthCount > 0) hints.push(`${unauthCount} 个未登录`);
+      summarySub.textContent = hints.join(' · ');
+      checkinAllBtn.className = 'btn btn-primary btn-compact';
+      checkinAllBtn.disabled = false;
+      checkinAllBtnText.textContent = '一键全部签到';
+    } else {
+      summaryDot.classList.add('is-pending');
+      summaryTitle.textContent = `今日已完成 ${checkedCount}/${total}`;
+      summarySub.textContent = unauthCount > 0
+        ? `${unauthCount} 个站点需登录后同步凭据`
+        : '当前无可执行的签到任务';
+      checkinAllBtn.className = 'btn btn-done btn-compact';
+      checkinAllBtn.disabled = true;
+      checkinAllBtnText.textContent = '暂无可签';
+    }
+
+    // 同步全局配置开关与最近一次检查时间
+    const firstValid = validStates[0];
+    if (firstValid) {
+      autoStartupToggle.checked = !!firstValid.config.autoCheckinOnStartup;
+      notificationToggle.checked = !!firstValid.config.enableNotification;
+      dailyAlarmToggle.checked = !!firstValid.config.dailyAlarmEnabled;
+    }
+
+    const latestTime = validStates.reduce((max, s) => {
+      const t = s.config.lastCheckinTime || 0;
+      return t > max ? t : max;
+    }, 0);
+    const formatted = formatTime(latestTime);
+    lastCheckText.textContent = formatted ? `最近检查 ${formatted}` : '尚未执行检查';
+  }
+
+  async function loadSiteStatus(siteKey) {
+    const token = ++siteRequestTokens[siteKey];
+    const response = await sendMessage({ type: 'GET_STATUS_INFO', site: siteKey });
+    if (token !== siteRequestTokens[siteKey]) return;
+    siteStates[siteKey] = deriveSiteStatus(siteKey, response);
+    renderSiteCard(siteKey);
+    renderSummaryAndFooter();
+  }
+
+  async function loadAllSites() {
+    refreshAllBtn.classList.add('is-spinning');
+    try {
+      await Promise.all(SITE_KEYS.map((key) => loadSiteStatus(key)));
+    } finally {
+      setTimeout(() => {
+        refreshAllBtn.classList.remove('is-spinning');
+      }, 220);
+    }
+  }
+
+  async function triggerSingleCheckin(siteKey) {
+    if (pendingCheckins.has(siteKey)) return;
+    pendingCheckins.add(siteKey);
+    renderSiteCard(siteKey);
+    renderSummaryAndFooter();
+
+    await sendMessage({ type: 'TRIGGER_CHECKIN', site: siteKey });
+    pendingCheckins.delete(siteKey);
+    await loadSiteStatus(siteKey);
+  }
+
+  async function triggerAllCheckins() {
+    const targets = SITE_KEYS.filter((key) => siteStates[key]?.checkable && !pendingCheckins.has(key));
+    if (targets.length === 0 || isCheckingAll) return;
+
+    isCheckingAll = true;
+    targets.forEach((key) => pendingCheckins.add(key));
+    targets.forEach((key) => renderSiteCard(key));
+    renderSummaryAndFooter();
+
+    try {
+      await Promise.all(
+        targets.map(async (key) => {
+          await sendMessage({ type: 'TRIGGER_CHECKIN', site: key });
+          pendingCheckins.delete(key);
+          await loadSiteStatus(key);
+        })
+      );
+    } finally {
+      isCheckingAll = false;
+      renderSummaryAndFooter();
+    }
+  }
+
+  function switchView(showSettings) {
+    mainView.classList.toggle('hidden', showSettings);
+    settingsView.classList.toggle('hidden', !showSettings);
+    settingsView.setAttribute('aria-hidden', String(!showSettings));
+  }
+
+  // 事件绑定
+  SITE_KEYS.forEach((key) => {
+    const els = siteElements[key];
+    els.checkinBtn.addEventListener('click', () => triggerSingleCheckin(key));
+    els.openBtn.addEventListener('click', () => {
+      chrome.tabs.create({ url: SITES[key].url });
     });
   });
 
-  refreshBtn.addEventListener('click', () => {
-    refreshBtn.style.transform = 'rotate(180deg)';
-    setTimeout(() => {
-      refreshBtn.style.transform = 'none';
-    }, 300);
-    loadData();
-  });
-
-  openDashboardBtn.addEventListener('click', () => {
-    chrome.tabs.create({ url: 'https://xingchiapi.com/dashboard' });
-  });
-
-  goToLoginBtn.addEventListener('click', () => {
-    chrome.tabs.create({ url: 'https://xingchiapi.com/dashboard' });
-  });
+  checkinAllBtn.addEventListener('click', triggerAllCheckins);
+  refreshAllBtn.addEventListener('click', loadAllSites);
+  openSettingsBtn.addEventListener('click', () => switchView(true));
+  closeSettingsBtn.addEventListener('click', () => switchView(false));
 
   autoStartupToggle.addEventListener('change', () => {
-    chrome.runtime.sendMessage({
+    sendMessage({
       type: 'UPDATE_CONFIG',
       payload: { autoCheckinOnStartup: autoStartupToggle.checked }
     });
   });
 
   notificationToggle.addEventListener('change', () => {
-    chrome.runtime.sendMessage({
+    sendMessage({
       type: 'UPDATE_CONFIG',
       payload: { enableNotification: notificationToggle.checked }
     });
   });
 
   dailyAlarmToggle.addEventListener('change', () => {
-    chrome.runtime.sendMessage({
+    sendMessage({
       type: 'UPDATE_CONFIG',
       payload: { dailyAlarmEnabled: dailyAlarmToggle.checked }
     });
   });
 
-  loadData();
+  loadAllSites();
 });

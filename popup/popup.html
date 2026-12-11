@@ -3,114 +3,207 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>星驰API 自动签到助手</title>
+  <title>API 自动签到助手</title>
   <link rel="stylesheet" href="popup.css" />
 </head>
 <body>
-  <div class="container">
-    <!-- 顶部标题 -->
-    <header class="header">
-      <div class="brand">
-        <img src="../icons/icon32.png" alt="logo" class="logo" />
-        <div class="brand-text">
-          <h1>星驰API 签到助手</h1>
-          <span class="sub-text">启动自动签到</span>
+  <div class="app-shell">
+    <!-- 主视图：双站点总览 -->
+    <main class="view view-main" id="mainView">
+      <header class="header">
+        <div class="brand">
+          <img src="../icons/icon32.png" alt="logo" class="logo" />
+          <div class="brand-text">
+            <h1>API 签到助手</h1>
+            <span class="version-tag" id="versionBadge"></span>
+          </div>
         </div>
-      </div>
-      <span class="badge" id="versionBadge">v1.0.0</span>
-    </header>
+        <div class="header-actions">
+          <button class="icon-btn" id="refreshAllBtn" title="刷新全部状态" aria-label="刷新全部状态">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+              <polyline points="21 3 21 9 15 9"/>
+            </svg>
+          </button>
+          <button class="icon-btn" id="openSettingsBtn" title="通用设置" aria-label="打开通用设置">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3"/>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+            </svg>
+          </button>
+        </div>
+      </header>
 
-    <!-- 账号状态卡片 -->
-    <section class="card user-card" id="userCard">
-      <div class="user-info-row">
-        <div class="user-avatar" id="userAvatar">?</div>
-        <div class="user-meta">
-          <div class="user-name" id="userName">正在加载账号...</div>
-          <div class="user-sub" id="userSub">等待同步凭据</div>
+      <!-- 顶部紧凑总览条 -->
+      <section class="summary-bar" id="summaryBar">
+        <div class="summary-info">
+          <div class="summary-progress">
+            <span class="summary-dot" id="summaryDot"></span>
+            <span class="summary-title" id="summaryTitle">正在检测站点状态...</span>
+          </div>
+          <span class="summary-sub" id="summarySub">同步双站凭据与今日进度</span>
         </div>
-        <button class="icon-btn" id="refreshBtn" title="刷新状态">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
+        <button class="btn btn-primary btn-compact" id="checkinAllBtn" disabled>
+          <span class="btn-text">一键全部签到</span>
+          <span class="spinner hidden" id="checkinAllSpinner"></span>
+        </button>
+      </section>
+
+      <!-- 双站点卡片列表 -->
+      <section class="sites-stack">
+        <!-- 星驰API 卡片 -->
+        <article class="bento-card site-card" data-site="xingchi">
+          <div class="site-card-top">
+            <div class="site-identity">
+              <div class="site-avatar" id="xingchiAvatar">星</div>
+              <div class="site-meta">
+                <div class="site-title-row">
+                  <span class="site-name">星驰API</span>
+                  <span class="site-cycle">00:00 重置</span>
+                </div>
+                <div class="site-account" id="xingchiAccount">正在加载账号...</div>
+              </div>
+            </div>
+            <span class="status-pill status-loading" id="xingchiPill">检测中</span>
+          </div>
+
+          <p class="site-desc" id="xingchiDesc">正在获取签到信息...</p>
+
+          <div class="stat-strip stat-strip-3" id="xingchiStats">
+            <div class="stat-cell">
+              <span class="stat-label">累计签到</span>
+              <span class="stat-value" id="xingchiTotalCount">-</span>
+            </div>
+            <div class="stat-cell">
+              <span class="stat-label">单次奖励</span>
+              <span class="stat-value" id="xingchiDailyAmount">-</span>
+            </div>
+            <div class="stat-cell">
+              <span class="stat-label">累计额度</span>
+              <span class="stat-value" id="xingchiTotalAmount">-</span>
+            </div>
+          </div>
+
+          <div class="auth-banner hidden" id="xingchiAuthBanner">
+            <span>未检测到登录凭据，请先登录站点以同步</span>
+          </div>
+
+          <div class="card-actions">
+            <button class="btn btn-primary btn-sm" id="xingchiCheckinBtn" disabled>
+              <span class="btn-text">立即签到</span>
+              <span class="spinner hidden" id="xingchiSpinner"></span>
+            </button>
+            <button class="btn btn-ghost btn-sm" id="xingchiOpenBtn">前往控制台</button>
+          </div>
+        </article>
+
+        <!-- Chatflows AI 卡片 -->
+        <article class="bento-card site-card" data-site="chatflows">
+          <div class="site-card-top">
+            <div class="site-identity">
+              <div class="site-avatar site-avatar-alt" id="chatflowsAvatar">C</div>
+              <div class="site-meta">
+                <div class="site-title-row">
+                  <span class="site-name">Chatflows AI</span>
+                  <span class="site-cycle">12:00 重置</span>
+                </div>
+                <div class="site-account" id="chatflowsAccount">正在加载账号...</div>
+              </div>
+            </div>
+            <span class="status-pill status-loading" id="chatflowsPill">检测中</span>
+          </div>
+
+          <p class="site-desc" id="chatflowsDesc">正在获取签到信息...</p>
+
+          <div class="stat-strip stat-strip-2" id="chatflowsStats">
+            <div class="stat-cell">
+              <span class="stat-label">当前额度</span>
+              <span class="stat-value" id="chatflowsBalance">-</span>
+            </div>
+            <div class="stat-cell">
+              <span class="stat-label">下次重置（北京时间）</span>
+              <span class="stat-value" id="chatflowsNextReset">-</span>
+            </div>
+          </div>
+
+          <div class="auth-banner hidden" id="chatflowsAuthBanner">
+            <span>未检测到登录凭据，请先登录站点以同步</span>
+          </div>
+
+          <div class="card-actions">
+            <button class="btn btn-primary btn-sm" id="chatflowsCheckinBtn" disabled>
+              <span class="btn-text">立即签到</span>
+              <span class="spinner hidden" id="chatflowsSpinner"></span>
+            </button>
+            <button class="btn btn-ghost btn-sm" id="chatflowsOpenBtn">打开签到页</button>
+          </div>
+        </article>
+      </section>
+
+      <footer class="footer">
+        <span id="lastCheckText">尚未执行检查</span>
+        <span class="footer-hint">双站定时自动补签</span>
+      </footer>
+    </main>
+
+    <!-- 设置视图 -->
+    <section class="view view-settings hidden" id="settingsView" aria-hidden="true">
+      <header class="header">
+        <button class="back-btn" id="closeSettingsBtn">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 18 9 12 15 6"/>
           </svg>
+          <span>返回总览</span>
         </button>
-      </div>
+        <span class="settings-header-title">通用设置</span>
+      </header>
 
-      <!-- 未登录提示条 -->
-      <div class="alert-box alert-warning hidden" id="noAuthAlert">
-        <p>未检测到登录凭据。请先点击下方按钮前往星驰API控制台登录，插件将自动同步。</p>
-        <button class="btn btn-outline" id="goToLoginBtn">打开星驰控制台登录</button>
-      </div>
-    </section>
+      <div class="bento-card settings-panel">
+        <div class="setting-row">
+          <label for="autoStartupToggle" class="setting-info">
+            <span class="setting-title">浏览器启动时自动签到</span>
+            <span class="setting-desc">打开 Chrome 时后台静默执行双站签到</span>
+          </label>
+          <input type="checkbox" id="autoStartupToggle" class="switch" />
+        </div>
 
-    <!-- 今日签到状态卡片 -->
-    <section class="card checkin-card">
-      <div class="card-header">
-        <span class="card-title">今日签到状态</span>
-        <span class="status-pill status-loading" id="checkinPill">检测中</span>
-      </div>
+        <div class="setting-divider"></div>
 
-      <div class="checkin-content">
-        <div class="status-desc" id="checkinDesc">正在获取签到信息...</div>
-        <div class="stat-grid" id="statGrid">
-          <div class="stat-item">
-            <span class="stat-label">累计签到</span>
-            <span class="stat-value" id="statTotalCount">-</span>
-          </div>
-          <div class="stat-item">
-            <span class="stat-label">单次奖励</span>
-            <span class="stat-value" id="statDailyAmount">-</span>
-          </div>
-          <div class="stat-item">
-            <span class="stat-label">累计领额度</span>
-            <span class="stat-value" id="statTotalAmount">-</span>
-          </div>
+        <div class="setting-row">
+          <label for="notificationToggle" class="setting-info">
+            <span class="setting-title">桌面系统通知</span>
+            <span class="setting-desc">签到成功或出现异常时发送系统提醒</span>
+          </label>
+          <input type="checkbox" id="notificationToggle" class="switch" />
+        </div>
+
+        <div class="setting-divider"></div>
+
+        <div class="setting-row">
+          <label for="dailyAlarmToggle" class="setting-info">
+            <span class="setting-title">后台定时补充检查</span>
+            <span class="setting-desc">每小时自动检测一次防漏签</span>
+          </label>
+          <input type="checkbox" id="dailyAlarmToggle" class="switch" />
         </div>
       </div>
 
-      <div class="action-row">
-        <button class="btn btn-primary" id="manualCheckinBtn">
-          <span class="btn-text">立即签到</span>
-          <span class="spinner hidden" id="btnSpinner"></span>
-        </button>
-        <button class="btn btn-secondary" id="openDashboardBtn">前往控制台</button>
+      <div class="bento-card about-panel">
+        <div class="about-row">
+          <span class="about-label">适用站点</span>
+          <div class="about-links">
+            <a href="https://xingchiapi.com/dashboard" target="_blank" class="text-link">xingchiapi.com</a>
+            <span class="dot-sep">·</span>
+            <a href="https://ai.chatflowsai.com/checkin/" target="_blank" class="text-link">ai.chatflowsai.com</a>
+          </div>
+        </div>
+        <div class="about-row">
+          <span class="about-label">当前版本</span>
+          <span class="about-value" id="settingsVersionText">-</span>
+        </div>
+        <p class="about-tip">以上开关均对星驰API 与 Chatflows AI 同时生效。登录后刷新站点页面即可自动同步凭据。</p>
       </div>
     </section>
-
-    <!-- 设置选项卡片 -->
-    <section class="card settings-card">
-      <div class="card-header">
-        <span class="card-title">功能配置</span>
-      </div>
-      <div class="setting-item">
-        <label for="autoStartupToggle" class="setting-label">
-          <span class="label-title">浏览器启动时自动签到</span>
-          <span class="label-desc">每次打开 Chrome 时后台静默签到</span>
-        </label>
-        <input type="checkbox" id="autoStartupToggle" class="switch" />
-      </div>
-
-      <div class="setting-item">
-        <label for="notificationToggle" class="setting-label">
-          <span class="label-title">桌面系统通知</span>
-          <span class="label-desc">签到成功或失败时弹窗提醒</span>
-        </label>
-        <input type="checkbox" id="notificationToggle" class="switch" />
-      </div>
-
-      <div class="setting-item">
-        <label for="dailyAlarmToggle" class="setting-label">
-          <span class="label-title">后台定时补充检查</span>
-          <span class="label-desc">定时检查防漏签（每小时检测一次）</span>
-        </label>
-        <input type="checkbox" id="dailyAlarmToggle" class="switch" />
-      </div>
-    </section>
-
-    <!-- 底部状态与链接 -->
-    <footer class="footer">
-      <span id="lastTimeText">上次检查: -</span>
-      <a href="https://xingchiapi.com/dashboard" target="_blank" class="footer-link">xingchiapi.com</a>
-    </footer>
   </div>
 
   <script src="popup.js"></script>
