@@ -1,10 +1,14 @@
 const XINGCHI_ORIGIN = 'https://xingchiapi.com';
 const CHATFLOWS_ORIGIN = 'https://ai.chatflowsai.com';
+const OMNIAI_ORIGIN = 'https://sub.omniai.cc';
+const OPENMINDS_ORIGIN = 'https://openminds.one';
 const BASE_URL = `${XINGCHI_ORIGIN}/api/v1`;
 const ALARM_NAME = 'daily_checkin_alarm';
 const SITES = {
   xingchi: { name: '星驰API', origin: XINGCHI_ORIGIN, authKey: 'authData', stateKey: 'xingchiCheckin' },
-  chatflows: { name: 'Chatflows AI', origin: CHATFLOWS_ORIGIN, authKey: 'chatflowsAuthData', stateKey: 'chatflowsCheckin' }
+  chatflows: { name: 'Chatflows AI', origin: CHATFLOWS_ORIGIN, authKey: 'chatflowsAuthData', stateKey: 'chatflowsCheckin' },
+  omniai: { name: 'OmniAI', origin: OMNIAI_ORIGIN, authKey: 'omniaiAuthData', stateKey: 'omniaiCheckin' },
+  openminds: { name: 'OpenMinds', origin: OPENMINDS_ORIGIN, authKey: 'openmindsAuthData', stateKey: 'openmindsCheckin' }
 };
 
 const DEFAULT_CONFIG = {
@@ -15,7 +19,7 @@ const DEFAULT_CONFIG = {
 
 const DEFAULT_CHECKIN_STATE = {
   lastCheckinDate: '',
-  lastCheckinStatus: 'none', // 'none' | 'success' | 'already' | 'disabled' | 'error' | 'no_token'
+  lastCheckinStatus: 'none',
   lastCheckinMsg: '尚未执行签到',
   lastCheckinTime: null
 };
@@ -23,7 +27,6 @@ const DEFAULT_CHECKIN_STATE = {
 const DONE_STATUSES = ['success', 'already', 'disabled'];
 const authUpdates = new Map();
 
-// 星驰在北京时间零点重置，Chatflows 在北京时间中午重置。
 function getCheckinDate(site) {
   const resetHour = site === 'chatflows' ? 12 : 0;
   return new Date(Date.now() + (8 - resetHour) * 3600 * 1000).toISOString().slice(0, 10);
@@ -126,18 +129,25 @@ async function requestXingchiCheckin(method, token) {
   return parseResponse(res);
 }
 
-async function requestChatflowsCheckin(method, token) {
-  const path = method === 'GET' ? '/api/checkin/status' : '/api/checkin';
-  const send = () => fetch(`${CHATFLOWS_ORIGIN}${path}`, {
+async function requestCheckin(site, method, token) {
+  if (site === 'xingchi') return requestXingchiCheckin(method, token);
+
+  const { origin, authKey } = SITES[site];
+  const path = site === 'openminds'
+    ? (method === 'GET' ? '/claim/api/status' : '/claim/api/daily')
+    : (method === 'GET' ? '/api/checkin/status' : '/api/checkin');
+  const headers = { Authorization: `Bearer ${token}` };
+  if (site === 'chatflows') headers['Content-Type'] = 'application/json';
+  const send = () => fetch(`${origin}${path}`, {
     method,
     redirect: 'error',
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }
+    cache: 'no-store',
+    headers
   });
 
   let res;
   if (method === 'POST') {
-    const { authKey } = SITES.chatflows;
-    const { pending } = await queueAuthUpdate('chatflows', async () => {
+    const { pending } = await queueAuthUpdate(site, async () => {
       const { [authKey]: currentAuth } = await chrome.storage.local.get(authKey);
       // 只将校验和发出请求放进队列，等待响应期间仍可退出登录。
       return { pending: currentAuth?.authToken === token ? send() : null };
@@ -148,19 +158,35 @@ async function requestChatflowsCheckin(method, token) {
     res = await send();
   }
 
+  if (site === 'openminds') {
+    if (res.status === 401) return { needRefresh: true };
+    const body = await res.json().catch(() => null);
+    const numeric = (value) => (typeof value === 'number' || (typeof value === 'string' && value.trim() !== '')) && Number.isFinite(Number(value));
+    const valid = body && !body.error && (method === 'GET'
+      ? typeof body.enabled === 'boolean' && typeof body.claimed_today === 'boolean' && numeric(body.available)
+      : numeric(body.amount) && Number(body.amount) >= 0);
+    const ok = res.ok && Boolean(valid);
+    const data = ok ? { ...body } : null;
+    if (ok && method === 'GET') data.can_checkin = body.enabled && !body.claimed_today && Number(body.available) >= 0.01;
+    return { ok, status: res.status, data, body: { message: body?.error || (res.ok && !valid ? '无法读取 OpenMinds 领取结果' : '') } };
+  }
+
   const result = await parseResponse(res);
-  return result.status === 401 || result.body.code === 401 ? { needRefresh: true } : result;
+  if (result.status === 401 || result.body.code === 401) return { needRefresh: true };
+  if (site === 'omniai' && (result.status === 403 || result.body.code === 403) && result.body.message === '每日签到已暂停') {
+    return { ...result, disabled: true };
+  }
+  return result;
 }
 
 // 401 时刷新一次令牌后重试；返回 null 表示会话失效
 async function requestWithRefresh(site, method, token) {
-  const request = site === 'xingchi' ? requestXingchiCheckin : requestChatflowsCheckin;
-  let res = await request(method, token);
+  let res = await requestCheckin(site, method, token);
   if (!res.needRefresh) return { res, token };
   console.log('[自动签到] 令牌过期，尝试刷新...');
   const refreshed = await refreshAuthToken(site, token);
   if (!refreshed) return null;
-  res = await request(method, refreshed);
+  res = await requestCheckin(site, method, refreshed);
   return res.needRefresh ? null : { res, token: refreshed };
 }
 
@@ -177,15 +203,26 @@ async function doCheckin(site, isManual) {
     const done = DONE_STATUSES.includes(status);
     // 自动触发时同一失败状态只通知一次，避免每小时重复弹窗
     const changed = config.lastCheckinStatus !== status || config.lastCheckinMsg !== msg;
-    await chrome.storage.local.set({
+    const save = () => chrome.storage.local.set({
       [stateKey]: {
         accountId,
-        lastCheckinDate: done ? today : config.lastCheckinDate,
+        lastCheckinDate: done || (site === 'openminds' && status === 'pending') ? today : config.lastCheckinDate,
         lastCheckinStatus: status,
         lastCheckinMsg: msg,
         lastCheckinTime: Date.now()
       }
     });
+    if (site === 'openminds') {
+      const saved = await queueAuthUpdate(site, async () => {
+        const { openmindsAuthData: currentAuth } = await chrome.storage.local.get('openmindsAuthData');
+        if (currentAuth?.pageToken !== authData?.pageToken || currentAuth?.user?.id !== authData?.user?.id) return false;
+        await save();
+        return true;
+      });
+      if (!saved) return { success: false, status: 'cancelled', message: '登录会话已变更，本次领取已取消' };
+    } else {
+      await save();
+    }
     if (notifyTitle && (isManual || status === 'success' || (!done && changed))) {
       showNotification(notifyTitle, msg, !done);
     }
@@ -193,12 +230,43 @@ async function doCheckin(site, isManual) {
   };
 
   try {
-    return await (site === 'xingchi' ? doXingchiCheckin(authData, finish) : doChatflowsCheckin(authData, finish));
+    if (site === 'openminds') return await doOpenmindsClaim(authData, finish);
+    return await (site === 'xingchi' ? doXingchiCheckin(authData, finish) : doDailyCheckin(site, authData, finish));
   } catch (err) {
     console.warn(`[${name} 自动签到]`, err);
-    const msg = `签到请求异常：${err.message || err}`;
-    return finish('error', msg, isManual ? `${name} 签到失败` : null);
+    const action = site === 'openminds' ? '领取' : '签到';
+    const msg = `${action}请求异常：${err.message || err}`;
+    return finish('error', msg, isManual ? `${name} ${action}失败` : null);
   }
+}
+
+async function doOpenmindsClaim(authData, finish) {
+  if (!authData?.authToken) return finish('no_token', '请先登录 OpenMinds 主站以同步凭据', null);
+
+  const expired = () => finish('no_token', '登录会话已过期，请重新登录 OpenMinds', 'OpenMinds 会话已失效');
+  const already = () => finish('already', '今日每日额度已领取', null);
+  const status = await requestWithRefresh('openminds', 'GET', authData.authToken);
+  if (!status) return expired();
+  if (!status.res.ok) {
+    return finish('error', status.res.body.message || `获取领取状态失败（HTTP ${status.res.status}）`, 'OpenMinds 领取失败');
+  }
+  const detail = status.res.data;
+  if (!detail.enabled) return finish('disabled', 'OpenMinds 当前暂停每日额度领取', null);
+  if (detail.claimed_today) return already();
+  if (!detail.can_checkin) return finish('pending', '余额已满，使用部分额度后将自动重试领取', null);
+
+  const claim = await requestWithRefresh('openminds', 'POST', status.token);
+  if (!claim) return expired();
+  const { res } = claim;
+  if (res.cancelled) return { success: false, status: 'cancelled', message: '登录会话已变更，本次领取已取消' };
+  if (res.ok) {
+    return finish('success', `每日额度领取成功，到账 $${Number(res.data.amount).toFixed(2)}！`, 'OpenMinds 领取成功');
+  }
+  if (res.status === 400 || res.status === 409) {
+    const latest = await requestWithRefresh('openminds', 'GET', claim.token);
+    if (latest?.res.ok && latest.res.data.claimed_today) return already();
+  }
+  return finish('error', res.body.message || `领取失败（HTTP ${res.status}）`, 'OpenMinds 领取失败');
 }
 
 async function doXingchiCheckin(authData, finish) {
@@ -239,30 +307,40 @@ async function doXingchiCheckin(authData, finish) {
   return finish('error', body.message || `签到失败 (HTTP ${res.status})`, '星驰API 签到失败 ⚠️');
 }
 
-async function doChatflowsCheckin(authData, finish) {
+async function doDailyCheckin(site, authData, finish) {
+  const { name } = SITES[site];
+  const isOmniai = site === 'omniai';
   if (!authData?.authToken) {
-    return finish('no_token', '请先登录 Chatflows AI', null);
+    return finish('no_token', `请先登录 ${name}`, null);
   }
 
-  const expired = () => finish('no_token', '登录会话已过期，请重新登录 Chatflows AI', 'Chatflows AI 会话已失效');
-  const failureTitle = 'Chatflows AI 签到失败';
-  const already = () => finish('already', '本轮已签到', 'Chatflows AI 签到提醒');
-  const status = await requestWithRefresh('chatflows', 'GET', authData.authToken);
+  const expired = () => finish('no_token', `登录会话已过期，请重新登录 ${name}`, `${name} 会话已失效`);
+  const failureTitle = `${name} 签到失败`;
+  const already = () => finish('already', isOmniai ? '今日已签到' : '本轮已签到', `${name} 签到提醒`);
+  const disabled = () => finish('disabled', `${name} 当前未开启每日签到功能`, null);
+  const status = await requestWithRefresh(site, 'GET', authData.authToken);
   if (!status) return expired();
+  if (status.res.disabled || (isOmniai && status.res.data?.enabled === false)) return disabled();
   if (!status.res.ok) {
     return finish('error', status.res.body.message || `获取签到状态失败（HTTP ${status.res.status}）`, failureTitle);
   }
-  if (status.res.data.can_checkin === false) return already();
-  if (status.res.data.can_checkin !== true) return finish('error', '无法读取 Chatflows AI 签到状态', failureTitle);
+  const { checked_in: checkedIn, can_checkin: canCheckin } = status.res.data;
+  if (isOmniai ? checkedIn === true : canCheckin === false) return already();
+  if (isOmniai && canCheckin === false) return finish('error', '当前暂不可签到，请打开 OmniAI 签到页查看', failureTitle);
+  if (canCheckin !== true) {
+    return finish('error', `无法读取 ${name} 签到状态`, failureTitle);
+  }
 
-  const claim = await requestWithRefresh('chatflows', 'POST', status.token);
+  const claim = await requestWithRefresh(site, 'POST', status.token);
   if (!claim) return expired();
   const { res } = claim;
   if (res.cancelled) return { success: false, status: 'cancelled', message: '登录会话已变更，本次签到已取消' };
+  if (res.disabled) return disabled();
   if (res.ok) {
     const { amount } = res.data;
-    const message = amount == null ? '签到成功！' : `签到成功，获得 ${amount} 额度！`;
-    return finish('success', message, 'Chatflows AI 签到成功');
+    const reward = isOmniai ? `$${amount} 调用额度` : `${amount} 额度`;
+    const message = amount == null ? '签到成功！' : `签到成功，获得 ${reward}！`;
+    return finish('success', message, `${name} 签到成功`);
   }
   if (res.status === 409 || res.body.code === 409) return already();
   return finish('error', res.body.message || `签到失败（HTTP ${res.status}）`, failureTitle);
@@ -304,7 +382,7 @@ chrome.runtime.onStartup.addListener(async () => {
 chrome.runtime.onInstalled.addListener(async (details) => {
   const config = await getConfig();
   if (details.reason === 'install') {
-    showNotification('API 签到助手已安装', '登录星驰API或 Chatflows AI 即可开启每日自动签到');
+    showNotification('API 签到助手已安装', '登录支持的站点即可开启每日自动签到');
   } else if (config.autoCheckinOnStartup) {
     return runAllCheckins();
   }
@@ -355,7 +433,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 async function syncAuthData(site, payload) {
   const { authKey } = SITES[site];
   if (!payload.authToken) {
-    if (site === 'chatflows') await chrome.storage.local.remove(authKey);
+    if (site !== 'xingchi') await chrome.storage.local.remove(authKey);
     return { success: true };
   }
 
@@ -394,9 +472,9 @@ async function getStatusInfo(site) {
   let checkinDetail = null;
   if (hasAuth) {
     try {
-      const request = site === 'xingchi' ? requestXingchiCheckin : requestChatflowsCheckin;
-      const res = await request('GET', authData.authToken);
-      if (res.ok && (site === 'xingchi' || typeof res.data.can_checkin === 'boolean')) checkinDetail = res.data;
+      const res = await requestCheckin(site, 'GET', authData.authToken);
+      if (res.disabled) checkinDetail = { enabled: false };
+      else if (res.ok && (site === 'xingchi' || typeof res.data.can_checkin === 'boolean')) checkinDetail = res.data;
       if (res.needRefresh && (!authData.refreshToken || config.lastCheckinStatus === 'no_token')) hasAuth = false;
     } catch (_) {}
   }

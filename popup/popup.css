@@ -690,8 +690,11 @@ body {
 
 .about-links {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: 5px;
+  max-width: 280px;
 }
 
 .text-link {

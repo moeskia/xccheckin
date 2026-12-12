@@ -1,5 +1,3 @@
-// popup.js - 双站点总览与设置视图控制
-
 document.addEventListener('DOMContentLoaded', () => {
   const SITES = {
     xingchi: {
@@ -17,6 +15,20 @@ document.addEventListener('DOMContentLoaded', () => {
       defaultAvatar: 'C',
       openLabel: '打开签到页',
       url: 'https://ai.chatflowsai.com/checkin/'
+    },
+    omniai: {
+      name: 'OmniAI',
+      period: '今日',
+      defaultAvatar: 'O',
+      openLabel: '打开签到页',
+      url: 'https://sub.omniai.cc/checkin/'
+    },
+    openminds: {
+      name: 'OpenMinds',
+      period: '今日',
+      defaultAvatar: 'M',
+      openLabel: '打开领取页',
+      url: 'https://openminds.one/claim/'
     }
   };
   const SITE_KEYS = Object.keys(SITES);
@@ -74,8 +86,20 @@ document.addEventListener('DOMContentLoaded', () => {
     nextReset: document.getElementById('chatflowsNextReset')
   };
 
+  const omniaiStatsEls = {
+    monthCount: document.getElementById('omniaiMonthCount'),
+    streak: document.getElementById('omniaiStreak'),
+    amount: document.getElementById('omniaiAmount')
+  };
+
+  const openmindsStatsEls = {
+    target: document.getElementById('openmindsTarget'),
+    balance: document.getElementById('openmindsBalance'),
+    available: document.getElementById('openmindsAvailable')
+  };
+
   const siteStates = {};
-  const siteRequestTokens = { xingchi: 0, chatflows: 0 };
+  const siteRequestTokens = Object.fromEntries(SITE_KEYS.map((key) => [key, 0]));
   const pendingCheckins = new Set();
   let isCheckingAll = false;
 
@@ -128,17 +152,27 @@ document.addEventListener('DOMContentLoaded', () => {
       return { loaded: false, failed: true };
     }
     const { config, hasAuth, user, checkinDetail, todayDate } = data;
-    const isChatflows = siteKey === 'chatflows';
     const isCurrent = config.lastCheckinDate === todayDate;
     const isRecorded = isCurrent && (config.lastCheckinStatus === 'success' || config.lastCheckinStatus === 'already');
-    const checked = isChatflows
-      ? (checkinDetail ? checkinDetail.can_checkin === false : isRecorded)
-      : isRecorded || checkinDetail?.claimed_today === true;
+    let checked = isRecorded || checkinDetail?.claimed_today === true;
+    if (siteKey === 'chatflows' && checkinDetail) checked = checkinDetail.can_checkin === false;
+    if (siteKey === 'omniai' && typeof checkinDetail?.checked_in === 'boolean') checked = checkinDetail.checked_in;
+    if (siteKey === 'openminds' && typeof checkinDetail?.claimed_today === 'boolean') checked = checkinDetail.claimed_today;
     const disabled = checkinDetail
       ? checkinDetail.enabled === false
       : isCurrent && config.lastCheckinStatus === 'disabled';
+    const unavailable = siteKey === 'omniai' && checkinDetail?.can_checkin === false && !checked;
+    let balanceFull = false;
+    if (siteKey === 'openminds') {
+      if (checkinDetail && checkinDetail.available != null) {
+        const available = Number(checkinDetail.available);
+        balanceFull = !checked && Number.isFinite(available) && available < 0.01;
+      } else if (!checked && isCurrent && config.lastCheckinStatus === 'pending') {
+        balanceFull = true;
+      }
+    }
     const hasError = hasAuth && !disabled && !checked && config.lastCheckinStatus === 'error';
-    const checkable = Boolean(hasAuth && !disabled && !checked);
+    const checkable = Boolean(hasAuth && !disabled && !checked && !unavailable && !balanceFull);
 
     return {
       loaded: true,
@@ -150,6 +184,8 @@ document.addEventListener('DOMContentLoaded', () => {
       isRecorded,
       checked,
       disabled,
+      unavailable,
+      balanceFull,
       hasError,
       checkable
     };
@@ -178,13 +214,13 @@ document.addEventListener('DOMContentLoaded', () => {
       els.authBanner.classList.add('hidden');
       els.checkinBtn.disabled = true;
       els.checkinBtn.className = 'btn btn-primary btn-sm';
-      els.checkinBtnText.textContent = '立即签到';
+      els.checkinBtnText.textContent = siteKey === 'openminds' ? '立即领取' : '立即签到';
       els.spinner.classList.add('hidden');
       els.openBtn.textContent = site.openLabel;
       return;
     }
 
-    const { config, hasAuth, user, checkinDetail, isRecorded, checked, disabled, hasError } = state;
+    const { config, hasAuth, user, checkinDetail, isRecorded, checked, disabled, unavailable, balanceFull, hasError } = state;
 
     if (hasAuth) {
       const name = user.display_name || user.username || user.email || `${site.name} 用户`;
@@ -208,7 +244,42 @@ document.addEventListener('DOMContentLoaded', () => {
     let btnClass = 'btn btn-sm btn-primary';
     let btnLabel = '立即签到';
 
-    if (!hasAuth) {
+    if (siteKey === 'openminds') {
+      btnLabel = '立即领取';
+      if (!hasAuth) {
+        els.pill.classList.add('status-warning');
+        els.pill.textContent = '凭据未就绪';
+        els.desc.textContent = '登录该站点后将自动同步并执行额度领取';
+      } else if (disabled) {
+        els.pill.classList.add('status-warning');
+        els.pill.textContent = '暂不可领取';
+        els.desc.textContent = `${site.name} 每日额度领取已暂停`;
+      } else if (checked) {
+        els.pill.classList.add('status-success');
+        els.pill.textContent = `${site.period}已领取`;
+        els.desc.textContent = isRecorded ? config.lastCheckinMsg : `${site.period}额度已领取`;
+        btnClass = 'btn btn-sm btn-done';
+        btnLabel = `${site.period}已领取`;
+      } else if (balanceFull) {
+        els.pill.classList.add('status-warning');
+        els.pill.textContent = '余额已满';
+        els.desc.textContent = '当前额度已满，稍后自动检查领取';
+        btnLabel = '暂不可领取';
+      } else if (!checkinDetail && config.lastCheckinStatus === 'no_token') {
+        els.pill.classList.add('status-warning');
+        els.pill.textContent = '凭据未就绪';
+        els.desc.textContent = config.lastCheckinMsg || '请重新登录以刷新凭据';
+      } else if (hasError) {
+        els.pill.classList.add('status-danger');
+        els.pill.textContent = '领取失败';
+        els.desc.textContent = config.lastCheckinMsg || '领取请求遇到错误，请点击重试';
+        btnLabel = '重试领取';
+      } else {
+        els.pill.classList.add('status-warning');
+        els.pill.textContent = `${site.period}待领取`;
+        els.desc.textContent = '点击立即领取每日额度';
+      }
+    } else if (!hasAuth) {
       els.pill.classList.add('status-warning');
       els.pill.textContent = '凭据未就绪';
       els.desc.textContent = '登录该站点后将自动同步并执行签到';
@@ -222,6 +293,10 @@ document.addEventListener('DOMContentLoaded', () => {
       els.desc.textContent = isRecorded ? config.lastCheckinMsg : `${site.period}签到已完成`;
       btnClass = 'btn btn-sm btn-done';
       btnLabel = `${site.period}已签到`;
+    } else if (unavailable) {
+      els.pill.classList.add('status-warning');
+      els.pill.textContent = '暂不可签到';
+      els.desc.textContent = '请打开签到页查看详情';
     } else if (!checkinDetail && config.lastCheckinStatus === 'no_token') {
       els.pill.classList.add('status-warning');
       els.pill.textContent = '凭据未就绪';
@@ -241,15 +316,23 @@ document.addEventListener('DOMContentLoaded', () => {
       xingchiStatsEls.totalCount.textContent = checkinDetail?.total_count == null ? '-' : `${checkinDetail.total_count} 次`;
       xingchiStatsEls.dailyAmount.textContent = formatAmount(checkinDetail?.amount);
       xingchiStatsEls.totalAmount.textContent = formatAmount(checkinDetail?.total_amount);
-    } else {
+    } else if (siteKey === 'chatflows') {
       chatflowsStatsEls.balance.textContent = formatAmount(checkinDetail?.balance);
       chatflowsStatsEls.nextReset.textContent = formatBeijingTime(checkinDetail?.next_reset_at);
+    } else if (siteKey === 'omniai') {
+      omniaiStatsEls.monthCount.textContent = checkinDetail?.month_count == null ? '-' : `${checkinDetail.month_count} 次`;
+      omniaiStatsEls.streak.textContent = checkinDetail?.streak == null ? '-' : `${checkinDetail.streak} 天`;
+      omniaiStatsEls.amount.textContent = checkinDetail?.amount == null ? '-' : `$${formatAmount(checkinDetail.amount)}`;
+    } else if (siteKey === 'openminds') {
+      openmindsStatsEls.target.textContent = checkinDetail?.target_usd == null ? '-' : `$${formatAmount(checkinDetail.target_usd)}`;
+      openmindsStatsEls.balance.textContent = checkinDetail?.balance == null ? '-' : `$${formatAmount(checkinDetail.balance)}`;
+      openmindsStatsEls.available.textContent = checkinDetail?.available == null ? '-' : `$${formatAmount(checkinDetail.available)}`;
     }
 
     els.checkinBtn.className = btnClass;
-    els.checkinBtn.disabled = checkingIn || !hasAuth || disabled;
+    els.checkinBtn.disabled = checkingIn || !hasAuth || disabled || unavailable || balanceFull;
     els.spinner.classList.toggle('hidden', !checkingIn);
-    els.checkinBtnText.textContent = checkingIn ? '正在签到...' : btnLabel;
+    els.checkinBtnText.textContent = checkingIn ? (siteKey === 'openminds' ? '正在领取...' : '正在签到...') : btnLabel;
   }
 
   function renderSummaryAndFooter() {
@@ -257,7 +340,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (loadedStates.length < SITE_KEYS.length) {
       summaryDot.className = 'summary-dot';
       summaryTitle.textContent = '正在检测站点状态...';
-      summarySub.textContent = '同步双站凭据与当前周期进度';
+      summarySub.textContent = '同步各站点凭据与当前周期进度';
       checkinAllBtn.disabled = true;
       checkinAllBtn.className = 'btn btn-primary btn-compact';
       checkinAllBtnText.textContent = '一键全部签到';
@@ -293,7 +376,7 @@ document.addEventListener('DOMContentLoaded', () => {
     } else if (checkedCount === total) {
       summaryDot.classList.add('is-done');
       summaryTitle.textContent = `今日已完成 ${checkedCount}/${total}`;
-      summarySub.textContent = '星驰API 与 Chatflows AI 均已完成签到';
+      summarySub.textContent = '所有站点均已完成签到';
       checkinAllBtn.className = 'btn btn-done btn-compact';
       checkinAllBtn.disabled = true;
       checkinAllBtnText.textContent = '已全部完成';

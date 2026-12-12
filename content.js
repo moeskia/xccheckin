@@ -8,8 +8,13 @@
     TOKEN_EXPIRES_AT: 'token_expires_at'
   };
 
-  const isChatflows = location.origin === 'https://ai.chatflowsai.com';
-  const authKey = isChatflows ? 'chatflowsAuthData' : 'authData';
+  const authKey = {
+    'https://xingchiapi.com': 'authData',
+    'https://ai.chatflowsai.com': 'chatflowsAuthData',
+    'https://sub.omniai.cc': 'omniaiAuthData',
+    'https://openminds.one': 'openmindsAuthData'
+  }[location.origin];
+  if (!authKey) return;
   let lastSentToken;
 
   function updatePageAuth(pageToken, newer) {
@@ -23,7 +28,7 @@
   function syncTokenToExtension(force = false) {
     try {
       const authToken = localStorage.getItem(STORAGE_KEYS.AUTH_TOKEN)?.trim() || null;
-      if ((!authToken && !isChatflows) || (!force && authToken === lastSentToken)) return;
+      if ((!authToken && authKey === 'authData') || (!force && authToken === lastSentToken)) return;
 
       const refreshToken = localStorage.getItem(STORAGE_KEYS.REFRESH_TOKEN)?.trim() || null;
       const userRaw = localStorage.getItem(STORAGE_KEYS.AUTH_USER);
