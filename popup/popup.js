@@ -29,6 +29,13 @@ document.addEventListener('DOMContentLoaded', () => {
       defaultAvatar: 'M',
       openLabel: '打开领取页',
       url: 'https://openminds.one/claim/'
+    },
+    apifuli: {
+      name: 'AI福利站',
+      period: '今日',
+      defaultAvatar: '福',
+      openLabel: '打开签到页',
+      url: 'https://apifuli.com/checkin'
     }
   };
   const SITE_KEYS = Object.keys(SITES);
@@ -158,6 +165,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (siteKey === 'chatflows' && checkinDetail) checked = checkinDetail.can_checkin === false;
     if (siteKey === 'omniai' && typeof checkinDetail?.checked_in === 'boolean') checked = checkinDetail.checked_in;
     if (siteKey === 'openminds' && typeof checkinDetail?.claimed_today === 'boolean') checked = checkinDetail.claimed_today;
+    if (siteKey === 'apifuli' && typeof checkinDetail?.checked_in === 'boolean') checked = checkinDetail.checked_in;
     const disabled = checkinDetail
       ? checkinDetail.enabled === false
       : isCurrent && config.lastCheckinStatus === 'disabled';

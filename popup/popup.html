@@ -228,6 +228,36 @@
             <button class="btn btn-ghost btn-sm" id="openmindsOpenBtn">打开领取页</button>
           </div>
         </article>
+
+        <article class="bento-card site-card" data-site="apifuli">
+          <div class="site-card-top">
+            <div class="site-identity">
+              <div class="site-avatar" id="apifuliAvatar">福</div>
+              <div class="site-meta">
+                <div class="site-title-row">
+                  <span class="site-name">AI福利站</span>
+                  <span class="site-cycle">每日签到</span>
+                </div>
+                <div class="site-account" id="apifuliAccount">正在加载账号...</div>
+              </div>
+            </div>
+            <span class="status-pill status-loading" id="apifuliPill">检测中</span>
+          </div>
+
+          <p class="site-desc" id="apifuliDesc">正在获取签到信息...</p>
+
+          <div class="auth-banner hidden" id="apifuliAuthBanner">
+            <span>未检测到登录凭据，请先登录站点以同步</span>
+          </div>
+
+          <div class="card-actions">
+            <button class="btn btn-primary btn-sm" id="apifuliCheckinBtn" disabled>
+              <span class="btn-text">立即签到</span>
+              <span class="spinner hidden" id="apifuliSpinner"></span>
+            </button>
+            <button class="btn btn-ghost btn-sm" id="apifuliOpenBtn">打开签到页</button>
+          </div>
+        </article>
       </section>
 
       <footer class="footer">
@@ -289,6 +319,8 @@
             <a href="https://sub.omniai.cc/checkin/" target="_blank" class="text-link">OmniAI</a>
             <span class="dot-sep">·</span>
             <a href="https://openminds.one/claim/" target="_blank" class="text-link">openminds.one</a>
+            <span class="dot-sep">·</span>
+            <a href="https://apifuli.com/checkin" target="_blank" class="text-link">AI福利站</a>
           </div>
         </div>
         <div class="about-row">

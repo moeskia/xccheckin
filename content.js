@@ -12,7 +12,8 @@
     'https://xingchiapi.com': 'authData',
     'https://ai.chatflowsai.com': 'chatflowsAuthData',
     'https://sub.omniai.cc': 'omniaiAuthData',
-    'https://openminds.one': 'openmindsAuthData'
+    'https://openminds.one': 'openmindsAuthData',
+    'https://apifuli.com': 'apifuliAuthData'
   }[location.origin];
   if (!authKey) return;
   let lastSentToken;
