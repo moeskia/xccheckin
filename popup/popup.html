@@ -19,14 +19,35 @@
           </div>
         </div>
         <div class="header-actions">
+          <button class="icon-btn" id="themeToggleBtn" title="主题：跟随系统" aria-label="切换主题">
+            <svg class="theme-icon theme-icon-system" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2" y="3" width="20" height="14" rx="2" ry="2"/>
+              <line x1="8" y1="21" x2="16" y2="21"/>
+              <line x1="12" y1="17" x2="12" y2="21"/>
+            </svg>
+            <svg class="theme-icon theme-icon-light hidden" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="5"/>
+              <line x1="12" y1="1" x2="12" y2="3"/>
+              <line x1="12" y1="21" x2="12" y2="23"/>
+              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/>
+              <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+              <line x1="1" y1="12" x2="3" y2="12"/>
+              <line x1="21" y1="12" x2="23" y2="12"/>
+              <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/>
+              <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+            </svg>
+            <svg class="theme-icon theme-icon-dark hidden" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+            </svg>
+          </button>
           <button class="icon-btn" id="refreshAllBtn" title="刷新全部状态" aria-label="刷新全部状态">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
               <polyline points="21 3 21 9 15 9"/>
             </svg>
           </button>
           <button class="icon-btn" id="openSettingsBtn" title="通用设置" aria-label="打开通用设置">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="12" cy="12" r="3"/>
               <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
             </svg>
@@ -34,235 +55,399 @@
         </div>
       </header>
 
-      <!-- 顶部紧凑总览条 -->
+      <!-- 顶部总览进度卡 -->
       <section class="summary-bar" id="summaryBar">
-        <div class="summary-info">
-          <div class="summary-progress">
-            <span class="summary-dot" id="summaryDot"></span>
-            <span class="summary-title" id="summaryTitle">正在检测站点状态...</span>
+        <div class="summary-top">
+          <div class="summary-info">
+            <div class="summary-progress">
+              <span class="summary-dot" id="summaryDot"></span>
+              <span class="summary-title" id="summaryTitle">正在检测站点状态...</span>
+            </div>
+            <span class="summary-sub" id="summarySub">同步各站点凭据与当前周期进度</span>
           </div>
-          <span class="summary-sub" id="summarySub">同步各站点凭据与今日进度</span>
+          <button class="btn btn-primary btn-compact" id="checkinAllBtn" disabled>
+            <span class="btn-text">一键全部签到</span>
+            <span class="spinner hidden" id="checkinAllSpinner"></span>
+          </button>
         </div>
-        <button class="btn btn-primary btn-compact" id="checkinAllBtn" disabled>
-          <span class="btn-text">一键全部签到</span>
-          <span class="spinner hidden" id="checkinAllSpinner"></span>
-        </button>
+        <div class="progress-track" aria-hidden="true">
+          <div class="progress-fill" id="summaryProgressFill" style="width: 0%"></div>
+        </div>
       </section>
 
-      <!-- 站点卡片列表 -->
-      <section class="sites-stack">
-        <!-- 星驰API 卡片 -->
-        <article class="bento-card site-card" data-site="xingchi">
-          <div class="site-card-top">
+      <!-- 站点紧凑可展开列表 -->
+      <section class="sites-stack" id="sitesStack">
+        <!-- 星驰API -->
+        <article class="bento-card site-card is-loading" data-site="xingchi">
+          <div class="site-row" role="button" tabindex="0" aria-expanded="false" aria-controls="xingchiDetails">
             <div class="site-identity">
-              <div class="site-avatar" id="xingchiAvatar">星</div>
+              <div class="site-avatar avatar-xingchi" id="xingchiAvatar">
+                <span class="site-avatar-fallback" id="xingchiAvatarFallback">星</span>
+                <img class="site-avatar-img hidden" id="xingchiAvatarImg" alt="星驰API 图标" />
+              </div>
               <div class="site-meta">
                 <div class="site-title-row">
                   <span class="site-name">星驰API</span>
-                  <span class="site-cycle">00:00 重置</span>
+                  <span class="status-pill status-loading" id="xingchiPill">检测中</span>
                 </div>
-                <div class="site-account" id="xingchiAccount">正在加载账号...</div>
+                <div class="site-subline" id="xingchiSummary">
+                  <span class="skeleton-line"></span>
+                </div>
               </div>
             </div>
-            <span class="status-pill status-loading" id="xingchiPill">检测中</span>
+            <div class="site-row-actions">
+              <button class="btn btn-primary btn-xs" id="xingchiCheckinBtn" disabled>
+                <span class="btn-text">签到</span>
+                <span class="spinner hidden" id="xingchiSpinner"></span>
+              </button>
+              <button class="icon-btn icon-btn-sm" id="xingchiOpenBtn" title="前往控制台" aria-label="前往星驰API控制台">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+                  <polyline points="15 3 21 3 21 9"/>
+                  <line x1="10" y1="14" x2="21" y2="3"/>
+                </svg>
+              </button>
+              <span class="expand-chevron" aria-hidden="true">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="6 9 12 15 18 9"/>
+                </svg>
+              </span>
+            </div>
           </div>
 
-          <p class="site-desc" id="xingchiDesc">正在获取签到信息...</p>
-
-          <div class="stat-strip stat-strip-3" id="xingchiStats">
-            <div class="stat-cell">
-              <span class="stat-label">累计签到</span>
-              <span class="stat-value" id="xingchiTotalCount">-</span>
+          <div class="site-details" id="xingchiDetails">
+            <div class="site-details-inner">
+              <div class="detail-meta-row">
+                <div class="detail-meta-left">
+                  <span class="site-cycle">00:00 重置</span>
+                  <span class="detail-account" id="xingchiAccount">正在加载账号...</span>
+                </div>
+                <button class="copy-err-btn hidden" id="xingchiCopyBtn" title="复制错误信息">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                  </svg>
+                  <span class="copy-text">复制错误</span>
+                </button>
+              </div>
+              <p class="site-desc" id="xingchiDesc">正在获取签到信息...</p>
+              <div class="stat-strip stat-strip-3" id="xingchiStats">
+                <div class="stat-cell">
+                  <span class="stat-label">累计签到</span>
+                  <span class="stat-value" id="xingchiTotalCount">-</span>
+                </div>
+                <div class="stat-cell">
+                  <span class="stat-label">单次奖励</span>
+                  <span class="stat-value" id="xingchiDailyAmount">-</span>
+                </div>
+                <div class="stat-cell">
+                  <span class="stat-label">累计额度</span>
+                  <span class="stat-value" id="xingchiTotalAmount">-</span>
+                </div>
+              </div>
+              <div class="auth-banner hidden" id="xingchiAuthBanner">
+                <span>未检测到登录凭据，请先登录站点并刷新页面以同步</span>
+              </div>
             </div>
-            <div class="stat-cell">
-              <span class="stat-label">单次奖励</span>
-              <span class="stat-value" id="xingchiDailyAmount">-</span>
-            </div>
-            <div class="stat-cell">
-              <span class="stat-label">累计额度</span>
-              <span class="stat-value" id="xingchiTotalAmount">-</span>
-            </div>
-          </div>
-
-          <div class="auth-banner hidden" id="xingchiAuthBanner">
-            <span>未检测到登录凭据，请先登录站点以同步</span>
-          </div>
-
-          <div class="card-actions">
-            <button class="btn btn-primary btn-sm" id="xingchiCheckinBtn" disabled>
-              <span class="btn-text">立即签到</span>
-              <span class="spinner hidden" id="xingchiSpinner"></span>
-            </button>
-            <button class="btn btn-ghost btn-sm" id="xingchiOpenBtn">前往控制台</button>
           </div>
         </article>
 
-        <!-- Chatflows AI 卡片 -->
-        <article class="bento-card site-card" data-site="chatflows">
-          <div class="site-card-top">
+        <!-- Chatflows AI -->
+        <article class="bento-card site-card is-loading" data-site="chatflows">
+          <div class="site-row" role="button" tabindex="0" aria-expanded="false" aria-controls="chatflowsDetails">
             <div class="site-identity">
-              <div class="site-avatar site-avatar-alt" id="chatflowsAvatar">C</div>
+              <div class="site-avatar avatar-chatflows" id="chatflowsAvatar">
+                <span class="site-avatar-fallback" id="chatflowsAvatarFallback">C</span>
+                <img class="site-avatar-img hidden" id="chatflowsAvatarImg" alt="Chatflows AI 图标" />
+              </div>
               <div class="site-meta">
                 <div class="site-title-row">
                   <span class="site-name">Chatflows AI</span>
-                  <span class="site-cycle">12:00 重置</span>
+                  <span class="status-pill status-loading" id="chatflowsPill">检测中</span>
                 </div>
-                <div class="site-account" id="chatflowsAccount">正在加载账号...</div>
+                <div class="site-subline" id="chatflowsSummary">
+                  <span class="skeleton-line"></span>
+                </div>
               </div>
             </div>
-            <span class="status-pill status-loading" id="chatflowsPill">检测中</span>
-          </div>
-
-          <p class="site-desc" id="chatflowsDesc">正在获取签到信息...</p>
-
-          <div class="stat-strip stat-strip-2" id="chatflowsStats">
-            <div class="stat-cell">
-              <span class="stat-label">当前额度</span>
-              <span class="stat-value" id="chatflowsBalance">-</span>
+            <div class="site-row-actions">
+              <button class="btn btn-primary btn-xs" id="chatflowsCheckinBtn" disabled>
+                <span class="btn-text">签到</span>
+                <span class="spinner hidden" id="chatflowsSpinner"></span>
+              </button>
+              <button class="icon-btn icon-btn-sm" id="chatflowsOpenBtn" title="打开签到页" aria-label="打开 Chatflows AI 签到页">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+                  <polyline points="15 3 21 3 21 9"/>
+                  <line x1="10" y1="14" x2="21" y2="3"/>
+                </svg>
+              </button>
+              <span class="expand-chevron" aria-hidden="true">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="6 9 12 15 18 9"/>
+                </svg>
+              </span>
             </div>
-            <div class="stat-cell">
-              <span class="stat-label">下次重置（北京时间）</span>
-              <span class="stat-value" id="chatflowsNextReset">-</span>
+          </div>
+
+          <div class="site-details" id="chatflowsDetails">
+            <div class="site-details-inner">
+              <div class="detail-meta-row">
+                <div class="detail-meta-left">
+                  <span class="site-cycle">12:00 重置</span>
+                  <span class="detail-account" id="chatflowsAccount">正在加载账号...</span>
+                </div>
+                <button class="copy-err-btn hidden" id="chatflowsCopyBtn" title="复制错误信息">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                  </svg>
+                  <span class="copy-text">复制错误</span>
+                </button>
+              </div>
+              <p class="site-desc" id="chatflowsDesc">正在获取签到信息...</p>
+              <div class="stat-strip stat-strip-2" id="chatflowsStats">
+                <div class="stat-cell">
+                  <span class="stat-label">当前额度</span>
+                  <span class="stat-value" id="chatflowsBalance">-</span>
+                </div>
+                <div class="stat-cell">
+                  <span class="stat-label">下次重置（北京时间）</span>
+                  <span class="stat-value" id="chatflowsNextReset">-</span>
+                </div>
+              </div>
+              <div class="auth-banner hidden" id="chatflowsAuthBanner">
+                <span>未检测到登录凭据，请先登录站点并刷新页面以同步</span>
+              </div>
             </div>
-          </div>
-
-          <div class="auth-banner hidden" id="chatflowsAuthBanner">
-            <span>未检测到登录凭据，请先登录站点以同步</span>
-          </div>
-
-          <div class="card-actions">
-            <button class="btn btn-primary btn-sm" id="chatflowsCheckinBtn" disabled>
-              <span class="btn-text">立即签到</span>
-              <span class="spinner hidden" id="chatflowsSpinner"></span>
-            </button>
-            <button class="btn btn-ghost btn-sm" id="chatflowsOpenBtn">打开签到页</button>
           </div>
         </article>
 
-        <article class="bento-card site-card" data-site="omniai">
-          <div class="site-card-top">
+        <!-- OmniAI -->
+        <article class="bento-card site-card is-loading" data-site="omniai">
+          <div class="site-row" role="button" tabindex="0" aria-expanded="false" aria-controls="omniaiDetails">
             <div class="site-identity">
-              <div class="site-avatar" id="omniaiAvatar">O</div>
+              <div class="site-avatar avatar-omniai" id="omniaiAvatar">
+                <span class="site-avatar-fallback" id="omniaiAvatarFallback">O</span>
+                <img class="site-avatar-img hidden" id="omniaiAvatarImg" alt="OmniAI 图标" />
+              </div>
               <div class="site-meta">
                 <div class="site-title-row">
                   <span class="site-name">OmniAI</span>
-                  <span class="site-cycle">00:00 重置</span>
+                  <span class="status-pill status-loading" id="omniaiPill">检测中</span>
                 </div>
-                <div class="site-account" id="omniaiAccount">正在加载账号...</div>
+                <div class="site-subline" id="omniaiSummary">
+                  <span class="skeleton-line"></span>
+                </div>
               </div>
             </div>
-            <span class="status-pill status-loading" id="omniaiPill">检测中</span>
+            <div class="site-row-actions">
+              <button class="btn btn-primary btn-xs" id="omniaiCheckinBtn" disabled>
+                <span class="btn-text">签到</span>
+                <span class="spinner hidden" id="omniaiSpinner"></span>
+              </button>
+              <button class="icon-btn icon-btn-sm" id="omniaiOpenBtn" title="打开签到页" aria-label="打开 OmniAI 签到页">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+                  <polyline points="15 3 21 3 21 9"/>
+                  <line x1="10" y1="14" x2="21" y2="3"/>
+                </svg>
+              </button>
+              <span class="expand-chevron" aria-hidden="true">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="6 9 12 15 18 9"/>
+                </svg>
+              </span>
+            </div>
           </div>
 
-          <p class="site-desc" id="omniaiDesc">正在获取签到信息...</p>
-
-          <div class="stat-strip stat-strip-3" id="omniaiStats">
-            <div class="stat-cell">
-              <span class="stat-label">本月签到</span>
-              <span class="stat-value" id="omniaiMonthCount">-</span>
+          <div class="site-details" id="omniaiDetails">
+            <div class="site-details-inner">
+              <div class="detail-meta-row">
+                <div class="detail-meta-left">
+                  <span class="site-cycle">00:00 重置</span>
+                  <span class="detail-account" id="omniaiAccount">正在加载账号...</span>
+                </div>
+                <button class="copy-err-btn hidden" id="omniaiCopyBtn" title="复制错误信息">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                  </svg>
+                  <span class="copy-text">复制错误</span>
+                </button>
+              </div>
+              <p class="site-desc" id="omniaiDesc">正在获取签到信息...</p>
+              <div class="stat-strip stat-strip-3" id="omniaiStats">
+                <div class="stat-cell">
+                  <span class="stat-label">本月签到</span>
+                  <span class="stat-value" id="omniaiMonthCount">-</span>
+                </div>
+                <div class="stat-cell">
+                  <span class="stat-label">连续签到</span>
+                  <span class="stat-value" id="omniaiStreak">-</span>
+                </div>
+                <div class="stat-cell">
+                  <span class="stat-label">今日额度</span>
+                  <span class="stat-value" id="omniaiAmount">-</span>
+                </div>
+              </div>
+              <div class="auth-banner hidden" id="omniaiAuthBanner">
+                <span>未检测到登录凭据，请先登录站点并刷新页面以同步</span>
+              </div>
             </div>
-            <div class="stat-cell">
-              <span class="stat-label">连续签到</span>
-              <span class="stat-value" id="omniaiStreak">-</span>
-            </div>
-            <div class="stat-cell">
-              <span class="stat-label">今日额度</span>
-              <span class="stat-value" id="omniaiAmount">-</span>
-            </div>
-          </div>
-
-          <div class="auth-banner hidden" id="omniaiAuthBanner">
-            <span>未检测到登录凭据，请先登录站点以同步</span>
-          </div>
-
-          <div class="card-actions">
-            <button class="btn btn-primary btn-sm" id="omniaiCheckinBtn" disabled>
-              <span class="btn-text">立即签到</span>
-              <span class="spinner hidden" id="omniaiSpinner"></span>
-            </button>
-            <button class="btn btn-ghost btn-sm" id="omniaiOpenBtn">打开签到页</button>
           </div>
         </article>
 
-        <article class="bento-card site-card" data-site="openminds">
-          <div class="site-card-top">
+        <!-- OpenMinds -->
+        <article class="bento-card site-card is-loading" data-site="openminds">
+          <div class="site-row" role="button" tabindex="0" aria-expanded="false" aria-controls="openmindsDetails">
             <div class="site-identity">
-              <div class="site-avatar" id="openmindsAvatar">M</div>
+              <div class="site-avatar avatar-openminds" id="openmindsAvatar">
+                <span class="site-avatar-fallback" id="openmindsAvatarFallback">M</span>
+                <img class="site-avatar-img hidden" id="openmindsAvatarImg" alt="OpenMinds 图标" />
+              </div>
               <div class="site-meta">
                 <div class="site-title-row">
                   <span class="site-name">OpenMinds</span>
-                  <span class="site-cycle">00:00 重置</span>
+                  <span class="status-pill status-loading" id="openmindsPill">检测中</span>
                 </div>
-                <div class="site-account" id="openmindsAccount">正在加载账号...</div>
+                <div class="site-subline" id="openmindsSummary">
+                  <span class="skeleton-line"></span>
+                </div>
               </div>
             </div>
-            <span class="status-pill status-loading" id="openmindsPill">检测中</span>
+            <div class="site-row-actions">
+              <button class="btn btn-primary btn-xs" id="openmindsCheckinBtn" disabled>
+                <span class="btn-text">领取</span>
+                <span class="spinner hidden" id="openmindsSpinner"></span>
+              </button>
+              <button class="icon-btn icon-btn-sm" id="openmindsOpenBtn" title="打开领取页" aria-label="打开 OpenMinds 领取页">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+                  <polyline points="15 3 21 3 21 9"/>
+                  <line x1="10" y1="14" x2="21" y2="3"/>
+                </svg>
+              </button>
+              <span class="expand-chevron" aria-hidden="true">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="6 9 12 15 18 9"/>
+                </svg>
+              </span>
+            </div>
           </div>
 
-          <p class="site-desc" id="openmindsDesc">正在获取领取信息...</p>
-
-          <div class="stat-strip stat-strip-3" id="openmindsStats">
-            <div class="stat-cell">
-              <span class="stat-label">今日目标</span>
-              <span class="stat-value" id="openmindsTarget">-</span>
+          <div class="site-details" id="openmindsDetails">
+            <div class="site-details-inner">
+              <div class="detail-meta-row">
+                <div class="detail-meta-left">
+                  <span class="site-cycle">00:00 重置</span>
+                  <span class="detail-account" id="openmindsAccount">正在加载账号...</span>
+                </div>
+                <button class="copy-err-btn hidden" id="openmindsCopyBtn" title="复制错误信息">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                  </svg>
+                  <span class="copy-text">复制错误</span>
+                </button>
+              </div>
+              <p class="site-desc" id="openmindsDesc">正在获取领取信息...</p>
+              <div class="stat-strip stat-strip-3" id="openmindsStats">
+                <div class="stat-cell">
+                  <span class="stat-label">今日目标</span>
+                  <span class="stat-value" id="openmindsTarget">-</span>
+                </div>
+                <div class="stat-cell">
+                  <span class="stat-label">当前余额</span>
+                  <span class="stat-value" id="openmindsBalance">-</span>
+                </div>
+                <div class="stat-cell">
+                  <span class="stat-label">可领额度</span>
+                  <span class="stat-value" id="openmindsAvailable">-</span>
+                </div>
+              </div>
+              <div class="auth-banner hidden" id="openmindsAuthBanner">
+                <span>未检测到登录凭据，请先登录主站并刷新页面以同步</span>
+              </div>
             </div>
-            <div class="stat-cell">
-              <span class="stat-label">当前余额</span>
-              <span class="stat-value" id="openmindsBalance">-</span>
-            </div>
-            <div class="stat-cell">
-              <span class="stat-label">可领额度</span>
-              <span class="stat-value" id="openmindsAvailable">-</span>
-            </div>
-          </div>
-
-          <div class="auth-banner hidden" id="openmindsAuthBanner">
-            <span>未检测到登录凭据，请先登录站点以同步</span>
-          </div>
-
-          <div class="card-actions">
-            <button class="btn btn-primary btn-sm" id="openmindsCheckinBtn" disabled>
-              <span class="btn-text">立即领取</span>
-              <span class="spinner hidden" id="openmindsSpinner"></span>
-            </button>
-            <button class="btn btn-ghost btn-sm" id="openmindsOpenBtn">打开领取页</button>
           </div>
         </article>
 
-        <article class="bento-card site-card" data-site="apifuli">
-          <div class="site-card-top">
+        <!-- AI福利站 -->
+        <article class="bento-card site-card is-loading" data-site="apifuli">
+          <div class="site-row" role="button" tabindex="0" aria-expanded="false" aria-controls="apifuliDetails">
             <div class="site-identity">
-              <div class="site-avatar" id="apifuliAvatar">福</div>
+              <div class="site-avatar avatar-apifuli" id="apifuliAvatar">
+                <span class="site-avatar-fallback" id="apifuliAvatarFallback">福</span>
+                <img class="site-avatar-img hidden" id="apifuliAvatarImg" alt="AI福利站 图标" />
+              </div>
               <div class="site-meta">
                 <div class="site-title-row">
                   <span class="site-name">AI福利站</span>
-                  <span class="site-cycle">每日签到</span>
+                  <span class="status-pill status-loading" id="apifuliPill">检测中</span>
                 </div>
-                <div class="site-account" id="apifuliAccount">正在加载账号...</div>
+                <div class="site-subline" id="apifuliSummary">
+                  <span class="skeleton-line"></span>
+                </div>
               </div>
             </div>
-            <span class="status-pill status-loading" id="apifuliPill">检测中</span>
+            <div class="site-row-actions">
+              <button class="btn btn-primary btn-xs" id="apifuliCheckinBtn" disabled>
+                <span class="btn-text">签到</span>
+                <span class="spinner hidden" id="apifuliSpinner"></span>
+              </button>
+              <button class="icon-btn icon-btn-sm" id="apifuliOpenBtn" title="打开签到页" aria-label="打开 AI福利站 签到页">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+                  <polyline points="15 3 21 3 21 9"/>
+                  <line x1="10" y1="14" x2="21" y2="3"/>
+                </svg>
+              </button>
+              <span class="expand-chevron" aria-hidden="true">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="6 9 12 15 18 9"/>
+                </svg>
+              </span>
+            </div>
           </div>
 
-          <p class="site-desc" id="apifuliDesc">正在获取签到信息...</p>
-
-          <div class="auth-banner hidden" id="apifuliAuthBanner">
-            <span>未检测到登录凭据，请先登录站点以同步</span>
-          </div>
-
-          <div class="card-actions">
-            <button class="btn btn-primary btn-sm" id="apifuliCheckinBtn" disabled>
-              <span class="btn-text">立即签到</span>
-              <span class="spinner hidden" id="apifuliSpinner"></span>
-            </button>
-            <button class="btn btn-ghost btn-sm" id="apifuliOpenBtn">打开签到页</button>
+          <div class="site-details" id="apifuliDetails">
+            <div class="site-details-inner">
+              <div class="detail-meta-row">
+                <div class="detail-meta-left">
+                  <span class="site-cycle">00:00 重置</span>
+                  <span class="detail-account" id="apifuliAccount">正在加载账号...</span>
+                </div>
+                <button class="copy-err-btn hidden" id="apifuliCopyBtn" title="复制错误信息">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                  </svg>
+                  <span class="copy-text">复制错误</span>
+                </button>
+              </div>
+              <p class="site-desc" id="apifuliDesc">正在获取签到信息...</p>
+              <div class="stat-strip stat-strip-2" id="apifuliStats">
+                <div class="stat-cell">
+                  <span class="stat-label">重置周期</span>
+                  <span class="stat-value">每日 00:00</span>
+                </div>
+                <div class="stat-cell">
+                  <span class="stat-label">最近检查</span>
+                  <span class="stat-value" id="apifuliLastCheck">-</span>
+                </div>
+              </div>
+              <div class="auth-banner hidden" id="apifuliAuthBanner">
+                <span>未检测到登录凭据，请先登录签到页并刷新页面以同步</span>
+              </div>
+            </div>
           </div>
         </article>
       </section>
 
       <footer class="footer">
         <span id="lastCheckText">尚未执行检查</span>
-        <span class="footer-hint">后台定时自动补签</span>
+        <span class="footer-hint">点击卡片查看详情 · 后台定时补签</span>
       </footer>
     </main>
 
@@ -270,7 +455,7 @@
     <section class="view view-settings hidden" id="settingsView" aria-hidden="true">
       <header class="header">
         <button class="back-btn" id="closeSettingsBtn">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <polyline points="15 18 9 12 15 6"/>
           </svg>
           <span>返回总览</span>
@@ -279,6 +464,20 @@
       </header>
 
       <div class="bento-card settings-panel">
+        <div class="setting-row">
+          <div class="setting-info">
+            <span class="setting-title">界面外观主题</span>
+            <span class="setting-desc">也可点击主页顶栏图标快速切换</span>
+          </div>
+          <div class="segmented" id="themeSegmented" role="radiogroup" aria-label="界面外观主题">
+            <button type="button" class="seg-btn" data-theme-value="system">跟随</button>
+            <button type="button" class="seg-btn" data-theme-value="light">浅色</button>
+            <button type="button" class="seg-btn" data-theme-value="dark">深色</button>
+          </div>
+        </div>
+
+        <div class="setting-divider"></div>
+
         <div class="setting-row">
           <label for="autoStartupToggle" class="setting-info">
             <span class="setting-title">浏览器启动时自动签到</span>
@@ -312,15 +511,15 @@
         <div class="about-row">
           <span class="about-label">适用站点</span>
           <div class="about-links">
-            <a href="https://xingchiapi.com/dashboard" target="_blank" class="text-link">xingchiapi.com</a>
+            <a href="https://xingchiapi.com/dashboard" target="_blank" rel="noopener" class="text-link">星驰API</a>
             <span class="dot-sep">·</span>
-            <a href="https://ai.chatflowsai.com/checkin/" target="_blank" class="text-link">ai.chatflowsai.com</a>
+            <a href="https://ai.chatflowsai.com/checkin/" target="_blank" rel="noopener" class="text-link">Chatflows</a>
             <span class="dot-sep">·</span>
-            <a href="https://sub.omniai.cc/checkin/" target="_blank" class="text-link">OmniAI</a>
+            <a href="https://sub.omniai.cc/checkin/" target="_blank" rel="noopener" class="text-link">OmniAI</a>
             <span class="dot-sep">·</span>
-            <a href="https://openminds.one/claim/" target="_blank" class="text-link">openminds.one</a>
+            <a href="https://openminds.one/claim/" target="_blank" rel="noopener" class="text-link">OpenMinds</a>
             <span class="dot-sep">·</span>
-            <a href="https://apifuli.com/checkin" target="_blank" class="text-link">AI福利站</a>
+            <a href="https://apifuli.com/checkin" target="_blank" rel="noopener" class="text-link">AI福利站</a>
           </div>
         </div>
         <div class="about-row">
