@@ -3,6 +3,7 @@ const CHATFLOWS_ORIGIN = 'https://ai.chatflowsai.com';
 const OMNIAI_ORIGIN = 'https://sub.omniai.cc';
 const OPENMINDS_ORIGIN = 'https://openminds.one';
 const APIFULI_ORIGIN = 'https://apifuli.com';
+const APIKEYCASA_ORIGIN = 'https://apikey.casa';
 const BASE_URL = `${XINGCHI_ORIGIN}/api/v1`;
 const ALARM_NAME = 'daily_checkin_alarm';
 const SITES = {
@@ -10,7 +11,8 @@ const SITES = {
   chatflows: { name: 'Chatflows AI', origin: CHATFLOWS_ORIGIN, authKey: 'chatflowsAuthData', stateKey: 'chatflowsCheckin' },
   omniai: { name: 'OmniAI', origin: OMNIAI_ORIGIN, authKey: 'omniaiAuthData', stateKey: 'omniaiCheckin' },
   openminds: { name: 'OpenMinds', origin: OPENMINDS_ORIGIN, authKey: 'openmindsAuthData', stateKey: 'openmindsCheckin' },
-  apifuli: { name: 'AI福利站', origin: APIFULI_ORIGIN, authKey: 'apifuliAuthData', stateKey: 'apifuliCheckin' }
+  apifuli: { name: 'AI福利站', origin: APIFULI_ORIGIN, authKey: 'apifuliAuthData', stateKey: 'apifuliCheckin' },
+  apikeycasa: { name: 'APIKey.Casa', origin: APIKEYCASA_ORIGIN, authKey: 'apikeycasaAuthData', stateKey: 'apikeycasaCheckin' }
 };
 
 const DEFAULT_CONFIG = {
@@ -28,6 +30,7 @@ const DEFAULT_CHECKIN_STATE = {
 
 const DONE_STATUSES = ['success', 'already', 'disabled'];
 const authUpdates = new Map();
+let configUpdates = Promise.resolve();
 
 function getCheckinDate(site) {
   const resetHour = site === 'chatflows' ? 12 : 0;
@@ -51,11 +54,15 @@ async function getSiteContext(site) {
   return { authData, accountId, config: { ...DEFAULT_CONFIG, ...stored.config, ...DEFAULT_CHECKIN_STATE, ...checkin } };
 }
 
-async function updateConfig(newConfig) {
-  const config = await getConfig();
-  const merged = { ...config, ...newConfig };
-  await chrome.storage.local.set({ config: merged });
-  return merged;
+function updateConfig(newConfig) {
+  const update = configUpdates.catch(() => {}).then(async () => {
+    const config = await getConfig();
+    const merged = { ...config, ...newConfig };
+    await chrome.storage.local.set({ config: merged });
+    return merged;
+  });
+  configUpdates = update;
+  return update;
 }
 
 function showNotification(title, message, isError = false) {
@@ -118,7 +125,7 @@ async function refreshAuthToken(site, expiredToken) {
 }
 
 async function requestXingchiCheckin(method, token) {
-  const res = await fetch(`${BASE_URL}/user/checkin`, {
+  const send = () => fetch(`${BASE_URL}/user/checkin`, {
     method,
     headers: {
       'Authorization': `Bearer ${token}`,
@@ -127,6 +134,17 @@ async function requestXingchiCheckin(method, token) {
       'X-User-UI-Request': '1'
     }
   });
+  let res;
+  if (method === 'POST') {
+    const { pending } = await queueAuthUpdate('xingchi', async () => {
+      const { authData: currentAuth } = await chrome.storage.local.get('authData');
+      return { pending: currentAuth?.authToken === token ? send() : null };
+    });
+    if (!pending) return { cancelled: true };
+    res = await pending;
+  } else {
+    res = await send();
+  }
   if (res.status === 401) return { needRefresh: true };
   return parseResponse(res);
 }
@@ -134,10 +152,10 @@ async function requestXingchiCheckin(method, token) {
 async function requestCheckin(site, method, token) {
   if (site === 'xingchi') return requestXingchiCheckin(method, token);
 
-  if (site === 'apifuli') {
+  if (site === 'apifuli' || site === 'apikeycasa') {
     const month = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 7);
-    const query = method === 'GET' ? `?month=${month}&page=1&page_size=20&timezone=Asia%2FShanghai` : '';
-    const send = () => fetch(`${APIFULI_ORIGIN}/api/v1/redeem/checkin${query}`, {
+    const query = site === 'apifuli' && method === 'GET' ? `?month=${month}&page=1&page_size=20&timezone=Asia%2FShanghai` : '';
+    const send = () => fetch(`${SITES[site].origin}/api/v1/redeem/checkin${query}`, {
         method,
         redirect: 'error',
         cache: 'no-store',
@@ -149,7 +167,7 @@ async function requestCheckin(site, method, token) {
     let res;
     if (method === 'POST') {
       const { pending } = await queueAuthUpdate(site, async () => {
-        const { apifuliAuthData: currentAuth } = await chrome.storage.local.get('apifuliAuthData');
+        const { [SITES[site].authKey]: currentAuth } = await chrome.storage.local.get(SITES[site].authKey);
         return { pending: currentAuth?.authToken === token ? send() : null };
       });
       if (!pending) return { cancelled: true };
@@ -159,14 +177,24 @@ async function requestCheckin(site, method, token) {
     }
     if (res.status === 401) return { needRefresh: true };
     const body = await res.json().catch(() => null);
-    if (!res.ok || (body && Object.hasOwn(body, 'code') && body.code !== 0)) {
-      return { ok: false, status: res.status, data: null, body: body || {} };
+    if (!res.ok || !body || typeof body !== 'object' || Array.isArray(body) || (Object.hasOwn(body, 'code') && body.code !== 0)) {
+      return { ok: false, status: res.status, data: null, body: { message: `无法读取 ${SITES[site].name} 签到结果`, ...(body && typeof body === 'object' ? body : {}) } };
     }
     const data = body?.code === 0 ? body.data : body?.data && typeof body.data === 'object' ? body.data : body;
-    if (method === 'GET' && (typeof data?.enabled !== 'boolean' || typeof data?.checked_in !== 'boolean')) {
-      return { ok: false, status: res.status, data: null, body: { message: '无法读取 AI福利站签到状态' } };
+    const numericReward = (typeof data?.reward === 'number' || (typeof data?.reward === 'string' && data.reward.trim() !== '')) && Number.isFinite(Number(data.reward)) && Number(data.reward) >= 0;
+    if (method === 'GET' && (typeof data?.checked_in !== 'boolean' || (site === 'apifuli' && typeof data?.enabled !== 'boolean') || (site === 'apikeycasa' && !numericReward))) {
+      return { ok: false, status: res.status, data: null, body: { message: `无法读取 ${SITES[site].name} 签到状态` } };
     }
-    if (method === 'GET') data.can_checkin = data.enabled && !data.checked_in;
+    if (method === 'POST' && site === 'apifuli' && body.code !== 0 && !numericReward) {
+      return { ok: false, status: res.status, data: null, body: { message: `无法确认 ${SITES[site].name} 签到结果` } };
+    }
+    if (method === 'POST' && site === 'apikeycasa' && !numericReward) {
+      return { ok: false, status: res.status, data: null, body: { message: `无法确认 ${SITES[site].name} 签到结果` } };
+    }
+    if (method === 'GET') {
+      if (site === 'apikeycasa') data.enabled = Number(data.reward) > 0;
+      data.can_checkin = data.enabled && !data.checked_in;
+    }
     return { ok: true, status: res.status, data: data || {}, body: body || {} };
   }
 
@@ -331,6 +359,7 @@ async function doXingchiCheckin(authData, finish) {
   if (!postResult) return finish('no_token', expiredMsg, '签到失败');
 
   const { res } = postResult;
+  if (res.cancelled) return { success: false, status: 'cancelled', message: '登录会话已变更，本次签到已取消' };
   if (res.ok) {
     const amount = res.data.amount;
     const msg = amount !== undefined ? `签到成功，获得 ${amount} 额度！` : '签到成功！';
@@ -349,22 +378,23 @@ async function doDailyCheckin(site, authData, finish) {
   const { name } = SITES[site];
   const isOmniai = site === 'omniai';
   const isApifuli = site === 'apifuli';
+  const isApiKeyCasa = site === 'apikeycasa';
   if (!authData?.authToken) {
     return finish('no_token', `请先登录 ${name}`, null);
   }
 
   const expired = () => finish('no_token', `登录会话已过期，请重新登录 ${name}`, `${name} 会话已失效`);
   const failureTitle = `${name} 签到失败`;
-  const already = () => finish('already', isOmniai || isApifuli ? '今日已签到' : '本轮已签到', `${name} 签到提醒`);
+  const already = () => finish('already', isOmniai || isApifuli || isApiKeyCasa ? '今日已签到' : '本轮已签到', `${name} 签到提醒`);
   const disabled = () => finish('disabled', `${name} 当前未开启每日签到功能`, null);
   const status = await requestWithRefresh(site, 'GET', authData.authToken);
   if (!status) return expired();
-  if (status.res.disabled || ((isOmniai || isApifuli) && status.res.data?.enabled === false)) return disabled();
+  if (status.res.disabled || ((isOmniai || isApifuli || isApiKeyCasa) && status.res.data?.enabled === false)) return disabled();
   if (!status.res.ok) {
     return finish('error', status.res.body.message || `获取签到状态失败（HTTP ${status.res.status}）`, failureTitle);
   }
   const { checked_in: checkedIn, can_checkin: canCheckin } = status.res.data;
-  if (isOmniai || isApifuli ? checkedIn === true : canCheckin === false) return already();
+  if (isOmniai || isApifuli || isApiKeyCasa ? checkedIn === true : canCheckin === false) return already();
   if (isOmniai && canCheckin === false) return finish('error', '当前暂不可签到，请打开 OmniAI 签到页查看', failureTitle);
   if (canCheckin !== true) {
     return finish('error', `无法读取 ${name} 签到状态`, failureTitle);
@@ -376,8 +406,8 @@ async function doDailyCheckin(site, authData, finish) {
   if (res.cancelled) return { success: false, status: 'cancelled', message: '登录会话已变更，本次签到已取消' };
   if (res.disabled) return disabled();
   if (res.ok) {
-    const amount = isApifuli ? res.data.reward : res.data.amount;
-    const reward = isOmniai ? `$${amount} 调用额度` : `${amount} 额度`;
+    const amount = isApifuli || isApiKeyCasa ? res.data.reward : res.data.amount;
+    const reward = isOmniai || isApiKeyCasa ? `$${amount} ${isApiKeyCasa ? '余额' : '调用额度'}` : `${amount} 额度`;
     const message = amount == null ? '签到成功！' : `签到成功，获得 ${reward}！`;
     return finish('success', message, `${name} 签到成功`);
   }
@@ -460,7 +490,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     case 'UPDATE_CONFIG': {
       updateConfig(request.payload || {}).then((updated) => {
         sendResponse({ success: true, config: updated });
-      });
+      }, () => sendResponse({ success: false }));
       return true;
     }
 
@@ -472,29 +502,21 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 async function syncAuthData(site, payload) {
   const { authKey } = SITES[site];
   if (!payload.authToken) {
-    if (site !== 'xingchi') await chrome.storage.local.remove(authKey);
+    await chrome.storage.local.remove(authKey);
     return { success: true };
   }
 
   const { [authKey]: oldAuth = {} } = await chrome.storage.local.get(authKey);
-  if (payload.authToken === oldAuth.pageToken) {
-    // 保留后台轮换过的令牌，并把新令牌回写到来源站点。
-    const { authToken, refreshToken, expiresAt } = oldAuth;
-    runCheckin(site);
-    return {
-      success: true,
-      newerAuth: authToken !== payload.authToken ? { authToken, refreshToken, expiresAt } : null
-    };
-  }
-
+  const samePageToken = payload.authToken === oldAuth.pageToken;
+  const rotated = samePageToken && oldAuth.authToken !== payload.authToken;
   const sameAccount = payload.user?.id != null && payload.user.id === oldAuth.user?.id;
-  const previous = sameAccount || payload.authToken === oldAuth.authToken ? oldAuth : {};
+  const previous = sameAccount || samePageToken || payload.authToken === oldAuth.authToken ? oldAuth : {};
   const newAuth = {
-    authToken: payload.authToken,
+    authToken: rotated ? oldAuth.authToken : payload.authToken,
     pageToken: payload.authToken,
-    refreshToken: payload.refreshToken || previous.refreshToken,
+    refreshToken: (rotated ? oldAuth.refreshToken : payload.refreshToken) || previous.refreshToken,
     user: payload.user || previous.user,
-    expiresAt: payload.expiresAt || previous.expiresAt,
+    expiresAt: (rotated ? oldAuth.expiresAt : payload.expiresAt) || previous.expiresAt,
     updatedAt: Date.now()
   };
   await chrome.storage.local.set({ [authKey]: newAuth });
@@ -502,7 +524,10 @@ async function syncAuthData(site, payload) {
   const inflight = inflightCheckins.get(site);
   if (inflight) inflight.then(() => runCheckin(site));
   else runCheckin(site);
-  return { success: true };
+  return {
+    success: true,
+    newerAuth: rotated ? { authToken: newAuth.authToken, refreshToken: newAuth.refreshToken, expiresAt: newAuth.expiresAt } : null
+  };
 }
 
 async function getStatusInfo(site) {

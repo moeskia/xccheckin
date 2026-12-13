@@ -420,6 +420,10 @@ body {
   background: linear-gradient(135deg, #f43f5e, #db2777);
 }
 
+.avatar-apikeycasa {
+  background: linear-gradient(135deg, #6366f1, #0891b2);
+}
+
 .site-avatar.has-icon {
   background: var(--bg-subtle);
   border: 1px solid var(--border-subtle);

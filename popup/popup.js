@@ -94,6 +94,18 @@ document.addEventListener('DOMContentLoaded', () => {
       openLabel: '打开签到页',
       origin: 'https://apifuli.com',
       url: 'https://apifuli.com/checkin'
+    },
+    apikeycasa: {
+      key: 'apikeycasa',
+      name: 'APIKey.Casa',
+      period: '今日',
+      defaultAvatar: 'A',
+      actionLabel: '签到',
+      doneLabel: '已签到',
+      doingLabel: '签到中...',
+      openLabel: '打开签到页',
+      origin: 'https://apikey.casa',
+      url: 'https://apikey.casa/redeem'
     }
   };
   const SITE_KEYS = Object.keys(SITES);
@@ -177,6 +189,7 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   const apifuliLastCheckEl = document.getElementById('apifuliLastCheck');
+  const apikeycasaLastCheckEl = document.getElementById('apikeycasaLastCheck');
 
   const siteStates = {};
   const siteRequestTokens = Object.fromEntries(SITE_KEYS.map((key) => [key, 0]));
@@ -216,6 +229,48 @@ document.addEventListener('DOMContentLoaded', () => {
         resolve(response || null);
       });
     });
+  }
+
+  const DEFAULT_CONFIG = {
+    autoCheckinOnStartup: true,
+    enableNotification: true,
+    dailyAlarmEnabled: true
+  };
+
+  const configToggles = [
+    { el: autoStartupToggle, key: 'autoCheckinOnStartup' },
+    { el: notificationToggle, key: 'enableNotification' },
+    { el: dailyAlarmToggle, key: 'dailyAlarmEnabled' }
+  ];
+
+  let savedConfig = { ...DEFAULT_CONFIG };
+  let configInitialized = false;
+  let configRevision = 0;
+  let configSaving = false;
+
+  function renderConfigControls() {
+    for (const { el, key } of configToggles) {
+      el.checked = !!savedConfig[key];
+      el.disabled = !configInitialized || configSaving;
+    }
+  }
+
+  async function saveConfigValue(key, value) {
+    if (!configInitialized || configSaving) return;
+    configSaving = true;
+    for (const { el } of configToggles) el.disabled = true;
+    const saveRevision = configRevision;
+    try {
+      const response = await sendMessage({ type: 'UPDATE_CONFIG', payload: { [key]: value } });
+      if (response?.success && response.config && configRevision === saveRevision) {
+        savedConfig = { ...DEFAULT_CONFIG, ...response.config };
+        configRevision += 1;
+      }
+    } catch (_) {
+    } finally {
+      configSaving = false;
+      renderConfigControls();
+    }
   }
 
   function formatTime(timestamp) {
@@ -273,6 +328,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (siteKey === 'omniai' && typeof checkinDetail?.checked_in === 'boolean') checked = checkinDetail.checked_in;
     if (siteKey === 'openminds' && typeof checkinDetail?.claimed_today === 'boolean') checked = checkinDetail.claimed_today;
     if (siteKey === 'apifuli' && typeof checkinDetail?.checked_in === 'boolean') checked = checkinDetail.checked_in;
+    if (siteKey === 'apikeycasa' && typeof checkinDetail?.checked_in === 'boolean') checked = checkinDetail.checked_in;
     const disabled = checkinDetail
       ? checkinDetail.enabled === false
       : isCurrent && config.lastCheckinStatus === 'disabled';
@@ -327,7 +383,7 @@ document.addEventListener('DOMContentLoaded', () => {
     } else if (siteKey === 'openminds' && checkinDetail) {
       if (checkinDetail.balance != null) parts.push(`余额 $${formatAmount(checkinDetail.balance)}`);
       if (checkinDetail.available != null) parts.push(`可领 $${formatAmount(checkinDetail.available)}`);
-    } else if (siteKey === 'apifuli') {
+    } else if (siteKey === 'apifuli' || siteKey === 'apikeycasa') {
       if (checked && config.lastCheckinMsg) parts.push(config.lastCheckinMsg);
       else parts.push('每日 00:00 重置');
     }
@@ -518,6 +574,8 @@ document.addEventListener('DOMContentLoaded', () => {
       openmindsStatsEls.available.textContent = checkinDetail?.available == null ? '-' : `$${formatAmount(checkinDetail.available)}`;
     } else if (siteKey === 'apifuli') {
       apifuliLastCheckEl.textContent = formatTime(config.lastCheckinTime) || '-';
+    } else if (siteKey === 'apikeycasa') {
+      apikeycasaLastCheckEl.textContent = formatTime(config.lastCheckinTime) || '-';
     }
 
     const canOpenLogin = !hasAuth;
@@ -609,13 +667,6 @@ document.addEventListener('DOMContentLoaded', () => {
       checkinAllBtn.className = 'btn btn-done btn-compact';
       checkinAllBtn.disabled = true;
       checkinAllBtnText.textContent = '暂无可签';
-    }
-
-    const firstValid = validStates[0];
-    if (firstValid) {
-      autoStartupToggle.checked = !!firstValid.config.autoCheckinOnStartup;
-      notificationToggle.checked = !!firstValid.config.enableNotification;
-      dailyAlarmToggle.checked = !!firstValid.config.dailyAlarmEnabled;
     }
 
     const latestTime = validStates.reduce((max, s) => {
@@ -910,27 +961,26 @@ document.addEventListener('DOMContentLoaded', () => {
   openSettingsBtn.addEventListener('click', () => switchView(true));
   closeSettingsBtn.addEventListener('click', () => switchView(false));
 
-  autoStartupToggle.addEventListener('change', () => {
-    sendMessage({
-      type: 'UPDATE_CONFIG',
-      payload: { autoCheckinOnStartup: autoStartupToggle.checked }
+  for (const { el, key } of configToggles) {
+    el.addEventListener('change', () => {
+      saveConfigValue(key, el.checked);
     });
-  });
+  }
 
-  notificationToggle.addEventListener('change', () => {
-    sendMessage({
-      type: 'UPDATE_CONFIG',
-      payload: { enableNotification: notificationToggle.checked }
-    });
+  renderConfigControls();
+  chrome.storage.onChanged.addListener((changes, areaName) => {
+    if (areaName !== 'local' || !changes.config) return;
+    savedConfig = { ...DEFAULT_CONFIG, ...changes.config.newValue };
+    configRevision += 1;
+    renderConfigControls();
   });
-
-  dailyAlarmToggle.addEventListener('change', () => {
-    sendMessage({
-      type: 'UPDATE_CONFIG',
-      payload: { dailyAlarmEnabled: dailyAlarmToggle.checked }
-    });
+  const loadRevision = configRevision;
+  chrome.storage.local.get('config').then((result) => {
+    if (configRevision === loadRevision) savedConfig = { ...DEFAULT_CONFIG, ...result?.config };
+  }).catch(() => {}).finally(() => {
+    configInitialized = true;
+    renderConfigControls();
   });
-
   syncThemeUI(currentThemeMode);
   loadSiteIcons(false);
   loadAllSites();
